@@ -2,7 +2,7 @@
 
 非官方的 Windows Messenger 聊天視窗。使用 Microsoft Edge WebView2 載入官方 Facebook 訊息網頁，開窗時連線同步，關閉或最小化時卸載網頁以減少待命資源。
 
-**本專案與 Meta 無隸屬、合作或背書關係。應用程式使用 AI 生成的原創圖示，並非 Messenger 官方圖示。**
+**本專案與 Meta 無隸屬、合作或背書關係。**
 
 ## 下載與使用
 
