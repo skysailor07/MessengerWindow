@@ -1,0 +1,18 @@
+# Private browser sessions and local data
+**/Profile/
+**/test-profile/
+**/*.WebView2/
+work/
+.env
+.env.*
+*.log
+
+# Generated executables and debug files
+*.exe
+*.pdb
+bin/
+obj/
+*.zip
+
+# Personal Windows shortcuts
+*.lnk

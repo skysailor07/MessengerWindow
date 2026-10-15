@@ -1,0 +1,12 @@
+﻿本程式的應用程式圖示由 OpenAI 內建 ImageGen 依原創設計提示生成。
+設計為深綠色底、米白與琥珀色的雙視窗，以及珊瑚色狀態圓點。
+不是 Meta 或 Messenger 官方圖示，也不表示與 Meta 有合作、授權或隸屬關係。
+
+原始 PNG：Original-Chat-Icon.png
+Windows ICO：Messenger.ico（名稱僅為程式內的資源檔名）。
+ICO 具有 16、20、24、32、40、48、64、128、256px 尺寸。
+設計提示見 Icon-Prompt.txt；圖形經格式轉換後嵌入 EXE。
+
+本包不再隨附 Meta 官方 Messenger 圖示素材。
+應用程式顯示的官方網頁及其中的品牌圖像仍由 Meta 提供。
+原創生成不代表已完成商標近似檢索或獲得法律無風險保證。
