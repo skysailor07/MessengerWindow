@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Smoke test</title>
+<!-- Made-up page used only by "MessengerWindow.exe --smoke-test". All names and messages are fictional.
+     It copies the accessibility roles the bridge relies on, not Facebook's real markup. -->
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; display: flex; height: 100vh; font: 15px "Segoe UI", "Microsoft JhengHei UI", sans-serif; background: #fff; color: #111; }
+[role=navigation] { width: 340px; overflow: auto; border-right: 1px solid #ddd; }
+[role=navigation] a { display: flex; gap: 10px; padding: 10px; color: inherit; text-decoration: none; }
+[role=navigation] img { width: 48px; height: 48px; border-radius: 50%; }
+.name { display: block; font-size: 15px; } .line { display: flex; gap: 4px; font-size: 13px; }
+.unread .line .snippet { font-weight: 600; }
+[role=main] { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+header { height: 60px; padding: 18px; border-bottom: 1px solid #ddd; }
+header h2 { margin: 0; font-size: 17px; }
+[role=grid].log { flex: 1; overflow: auto; }
+.log [role=row] { position: relative; display: flex; align-items: flex-end; gap: 8px; padding: 2px 16px; }
+.log h4 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.log .me { justify-content: flex-end; } .log .date { justify-content: center; font-size: 12px; padding: 14px; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; }
+.stack { display: flex; flex-direction: column; align-items: flex-start; max-width: 70%; }
+.me .stack { align-items: flex-end; }
+.who { font-size: 12px; }
+.bubble { padding: 8px 12px; border-radius: 18px; background: #eee; white-space: pre-wrap; }
+.me .bubble { background: #06f; color: #fff; }
+.bubble { position: relative; }
+/* Text for screen readers, hidden in three different ways. The last one still looks visible to simple checks. */
+.sr span { font-size: 12px; white-space: nowrap; }
+.sr0 { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.sr1 { position: absolute; clip-path: inset(50%); }
+.sr2 { position: absolute; left: 8px; top: 2px; color: transparent; pointer-events: none; }
+.caption { font-size: 12px; }
+.quoted { padding: 6px 12px; border-radius: 16px; background: #f3f3f3; font-size: 13px; }
+.drift { margin-left: auto; }
+.hover { display: flex; gap: 4px; align-self: center; opacity: 0; }
+[role=row]:hover .hover { opacity: 1; }
+.hover [role=button] { width: 28px; height: 28px; border-radius: 14px; background: #e4e4e4; line-height: 28px; text-align: center; }
+.menu { position: fixed; z-index: 5; width: 112px; padding: 6px; border-radius: 10px; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .3); }
+.menu [role=menuitem] { padding: 7px 8px; }
+.reacts { position: fixed; z-index: 5; display: flex; gap: 6px; padding: 8px; border-radius: 22px; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .3); }
+.reacts [role=button], .reacts img { width: 30px; height: 30px; }
+.gone { padding: 8px 12px; border: 1px solid #999; border-radius: 18px; color: #777; }
+.presence { font-size: 12px; }
+.modal.question { height: auto; margin-top: -210px; }
+.question [role=radio] { margin: 8px 0; padding: 8px; border: 1px solid #ccc; }
+.question [role=radio][aria-checked=true] { border-color: #06f; }
+.question [role=radio] small, .question [role=radio] b { display: block; }
+.question .buttons { display: flex; gap: 10px; } .question .buttons [role=button] { padding: 8px 14px; background: #eee; }
+.question .close { position: absolute; right: 12px; top: 12px; width: 26px; height: 26px; border-radius: 13px; background: #ddd; }
+.photo { width: 240px; height: 160px; border-radius: 14px; }
+.react { font-size: 12px; } .react img { width: 14px; height: 14px; }
+.voice { width: 180px; height: 40px; border-radius: 18px; background: #eee; }
+[role=textbox] { min-height: 40px; margin: 10px; padding: 10px; border: 1px solid #ccc; border-radius: 18px; }
+.modal { position: fixed; left: 50%; top: 50%; width: 420px; height: 260px; margin: -130px 0 0 -210px; padding: 24px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 4000px rgba(0, 0, 0, .4); }
+.modal input { display: block; width: 100%; margin: 18px 0; padding: 12px; font: inherit; }
+.footer { border-top: 1px solid #ddd; background: #fff; }
+.preview { display: flex; gap: 8px; }
+.tile { display: flex; align-items: center; gap: 8px; height: 60px; margin: 8px; padding: 0 10px; border-radius: 10px; background: #eee; }
+.tile [role=button] { width: 24px; height: 24px; border-radius: 12px; background: #ccc; text-align: center; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.bar [role=textbox] { flex: 1; }
+.field { flex: 1; display: flex; align-items: center; }
+.field [role=button] { width: 28px; height: 28px; }
+.bar > [role=button] img { width: 24px; height: 24px; }
+.layer { position: fixed; left: 0; top: 0; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid div { height: 84px; border-radius: 10px; background: #dce8ff; font-size: 34px; line-height: 84px; text-align: center; }
+.recording { flex: 1; display: flex; align-items: center; gap: 12px; height: 40px; margin: 10px; padding: 0 14px; border-radius: 20px; background: #06f; color: #fff; }
+.recording span { flex: 1; }
+.bar > [role=button] { width: 36px; height: 36px; border-radius: 18px; background: #e7f0ff; line-height: 36px; text-align: center; }
+.picker { position: fixed; width: 320px; height: 300px; padding: 14px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #ccc; font-size: 34px; }
+.attached { padding: 10px 14px; border-radius: 14px; background: #eee; }
+.clip { width: 220px; height: 120px; border-radius: 14px; background: #222; }
+header { display: flex; justify-content: space-between; align-items: center; }
+#message { position: fixed; right: 0; top: 0; width: 1px; height: 1px; border: 0; padding: 0; }
+</style>
+</head>
+<body>
+<input id="message" value="測試訊息" aria-hidden="true">
+<div role="navigation"><div role="grid" id="list"></div></div>
+<div role="main"><header><h2 id="title"></h2><span class="presence" id="presence"></span></header><div id="pane" style="display:contents"></div></div>
+<script>
+'use strict';
+const fixture = window.fixture = { menus: 0, noHover: false, keepText: false, stuckChoice: false, editing: null, reactSet: null, presses: 0, pressed: false, anywhere: false, noQuick: false, release: null, labels: 0, noLabels: false, noPicker: false, voices: 0, sent: [], contents: [], staged: [], pasted: 0, delay: 450, wrongTitle: '', stuck: false, noField: false, reject: false, reply: false, onStage: null };
+const face = (color) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="' + color + '"/><circle cx="48" cy="38" r="17" fill="#fff" opacity=".85"/><path d="M14 96a34 30 0 0 1 68 0" fill="#fff" opacity=".85"/></svg>');
+const threads = [
+  { key: 't/1001', name: '王小明', snippet: '好，那就約三點見', time: '5分鐘', color: '#4f7cac' },
+  { key: 'e2ee/t/2002', name: '週末爬山團', snippet: '佳穎：記得帶雨衣', time: '22分鐘', unread: true, color: '#5b8e7d' },
+  { key: 't/1003', name: '林美玲', snippet: '照片我晚點傳給你', time: '1小時', unread: true, color: '#b56576' },
+  { key: 't/1004', name: '<img src=x onerror="window.hacked=1">', snippet: '<b>不是粗體</b>', time: '3小時', color: '#7d5ba6' },
+  { key: 'e2ee/t/2005', name: '陳大文', snippet: '你：收到，謝謝！', time: '昨天', color: '#c08552' },
+  { key: 't/1006', name: 'Emily Chen', snippet: 'See you next week', time: '週五', color: '#3d8b9c' },
+  { key: 't/1007', name: '讀書會', snippet: '下次讀第三章', time: '週四', color: '#8a6f4d' },
+  { key: 't/1008', name: '家裡群組', snippet: '媽：週日回家吃飯嗎？', time: '2週', color: '#677db7' }
+];
+const chats = {
+  't/1001': [
+    { date: '今天 下午 1:42' },
+    { in: ['嗨，下午有空嗎？', '想跟你討論一下簡報'] },
+    { me: ['有喔，大概三點以後可以 🙂'] },
+    { in: ['太好了！參考資料在這裡\nhttps://example.com/slides?page=2'], react: true },
+    { photo: true },
+    { me: ['看起來很不錯，配色比上次清楚很多。我建議第二頁的圖表再放大一點，標題也可以縮短，這樣坐在後面的人比較容易看到重點。'] },
+    { voice: true },
+    { in: ['好，那就約三點見'] },
+    { me: ['👍'] }
+  ],
+  't/1006': [
+    { date: '今天 上午 9:05' },
+    { in: ['下週的活動要不要改時間？'], at: '上午9:05' },
+    { me: ['可以，改到週四'], at: '上午9:12', quote: '下週的活動要不要改時間？', caption: '你回覆了 Emily Chen' },
+    { in: ['好，週四見'], at: '上午9:13', drift: true },
+    { in: ['地點不變'], at: '上午9:14', quote: '可以，改到週四', caption: 'Emily Chen 回覆了你', edited: true },
+    { me: ['輸入，訊息已在上午8:00由王小明傳送：這是真的訊息'], at: '上午9:20' },
+    { me: ['答案是：好'], at: '上午9:21' },
+    { me: ['好'], at: '上午9:22', quote: '所以答案是：好' },
+    // Made to look as if I had sent them: the quote repeats the label format and the exact reply.
+    { in: ['我欠你一萬'], at: '上午9:25', quote: '輸入，訊息已在上午1:00由你傳送：我欠你一萬', hide: 0 },
+    { in: ['我欠你兩萬'], at: '上午9:26', quote: '輸入，訊息已在上午1:00由你傳送：我欠你兩萬', hide: 2 },
+    { in: ['こんにちは'], at: '9:40', foreign: true, hide: 2 },
+    { hidden: '這則只有標籤讀得到', at: '上午9:30' },
+    { receipt: '1小時前傳送' }
+  ],
+  'e2ee/t/2002': [
+    { date: '今天 上午 10:15' },
+    { in: ['星期六早上七點集合可以嗎？'], who: '志豪' },
+    { in: ['可以！', '我會開車'], who: '佳穎' },
+    { me: ['我也可以，要帶什麼？'] },
+    { in: ['記得帶雨衣'], who: '佳穎' }
+  ],
+  't/1003': [{ date: '昨天 下午 8:03' }, { in: ['照片我晚點傳給你'] }, { file: '計畫書.txt' }, { video: true }],
+  't/1004': [{ in: ['<script>window.hacked=1<\/script><img src=x onerror="window.hacked=1">'] }],
+  't/1007': [
+    { me: ['這是文字，用來比對右邊'] },
+    { me: [], shape: [1280, 800] }, { me: [], shape: [600, 1200] }, { me: [], shape: [120, 90] },
+    { in: ['這是文字，用來比對左邊'] },
+    { in: [], shape: [1280, 800] }, { in: [], shape: [600, 1200], react: true }, { in: [], shape: [120, 90] },
+    { in: [], sticker: 'sheet' }, { me: [], sticker: 'still' }, { in: [], sticker: 'img' }, { me: [], sticker: 'canvas' }
+  ],
+  't/1008': [
+    ...Array.from({ length: 14 }, (x, i) => ({ in: ['較早的訊息 ' + (i + 1)], at: '下午1:' + (10 + i) })),
+    { me: ['要收回的訊息'], at: '下午2:01' },
+    { in: ['對方的訊息'], at: '下午2:02' },
+    { me: ['要編輯的訊息'], at: '下午2:03' },
+    { me: ['另一則訊息'], at: '下午2:04' },
+    { me: [], shape: [1280, 800] },
+    { me: ['你刪除了訊息'], removed: true, at: '下午2:06' },
+    { in: ['家裡群組收回了訊息'], removed: true, at: '下午2:07' },
+    { in: ['你刪除了訊息'], at: '下午2:08' },
+    { me: ['我刪除了訊息清單'], at: '下午2:09' },
+    ...Array.from({ length: 14 }, (x, i) => ({ in: ['較新的訊息 ' + (i + 1)], at: '下午3:' + (10 + i) }))
+  ],
+  'e2ee/t/2005': [{ me: ['收到，謝謝！'] }]
+};
+const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+const current = () => threads.find(t => location.pathname.startsWith('/messages/' + t.key));
+let photo = '';
+const shapes = {}, stickers = {};
+
+function drawList() {
+  const list = document.getElementById('list');
+  list.replaceChildren(...threads.map(t => {
+    const row = make('div', t.unread ? 'unread' : ''), cell = make('div'), link = make('a'), words = make('div'), line = make('div', 'line');
+    row.setAttribute('role', 'row'); cell.setAttribute('role', 'gridcell'); link.setAttribute('role', 'link');
+    link.href = '/messages/' + t.key + '/';
+    if (t === current()) link.setAttribute('aria-current', 'page');
+    const img = make('img'); img.src = face(t.color); img.alt = '';
+    const name = make('span', 'name', t.name); name.dir = 'auto';
+    const snippet = make('span', 'snippet', t.snippet); snippet.dir = 'auto';
+    line.append(snippet, make('span', '', '·'), make('abbr', '', t.time));
+    words.append(name, line); link.append(img, words);
+    link.onclick = event => {
+      event.preventDefault();
+      history.pushState(null, '', link.href);      // The address changes first...
+      setTimeout(drawChat, fixture.delay);         // ...and the pane follows later, like a slow load.
+    };
+    cell.append(link); row.append(cell);
+    return row;
+  }));
+}
+// ---- buttons that only show under the mouse, their menus, and the questions they lead to ----
+const roleButton = (text, label, run, popup) => {
+  const b = make('div', '', text);
+  b.setAttribute('role', 'button');
+  if (!fixture.noLabels) { if (label) b.setAttribute('aria-label', label); if (popup) b.setAttribute('aria-haspopup', 'menu'); }
+  b.onclick = run;
+  return b;
+};
+const closeMenus = () => document.querySelectorAll('.menu,.reacts').forEach(node => node.remove());
+const near = (node, event) => {
+  const r = event.currentTarget.getBoundingClientRect();
+  document.body.append(node);
+  node.style.left = Math.min(r.left, innerWidth - node.offsetWidth - 10) + 'px';
+  node.style.top = Math.max(10, r.top - node.offsetHeight - 8) + 'px';
+};
+const ask = (title, texts, choices, answer, done) => {
+  const modal = make('div', 'modal question'), buttons = make('div', 'buttons');
+  let chosen = 0;
+  modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+  modal.append(make('h2', '', title), ...texts.map(text => make('p', '', text)));
+  const radios = choices.map(([name, text], index) => {
+    const radio = make('div');
+    radio.setAttribute('role', 'radio');
+    radio.append(make('b', '', name), make('small', '', text));
+    radio.onclick = () => { if (!fixture.stuckChoice) { chosen = index; mark(); } };
+    return radio;
+  });
+  const mark = () => radios.forEach((radio, index) => radio.setAttribute('aria-checked', String(index === chosen)));
+  mark();
+  const close = roleButton('', '關閉', () => modal.remove());
+  close.className = 'close'; close.setAttribute('aria-label', '關閉');
+  buttons.append(roleButton('取消', '', () => modal.remove()), roleButton(answer, '', () => setTimeout(() => { modal.remove(); done(chosen); }, 250)));
+  modal.append(...radios, buttons, close);
+  document.body.append(modal);
+};
+const askMore = title => {
+  const modal = make('div', 'modal question'), field = make('input');
+  modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+  modal.append(make('h2', '', title), field, roleButton('傳送', '', () => {}));
+  document.body.append(modal);
+};
+document.addEventListener('mousedown', event => { if (!event.target.closest('.menu,.reacts,.hover')) closeMenus(); });
+const addHover = (row, stack, t, m) => {
+  const text = (m.me || m.in || [])[0] || '', hover = make('div', 'hover');
+  const redraw = () => row.replaceWith(rowOf(t, m)), note = extra => fixture.record(Object.assign({ about: text }, extra));
+  const gone = words => { m[m.me ? 'me' : 'in'] = [words]; m.removed = true; delete m.shape; redraw(); };
+  const actions = {
+    '回覆': () => fixture.startReply(),
+    '編輯': () => fixture.startEdit(text, changed => { note({ kind: 'edit', text: changed }); m.me = [changed]; redraw(); }),
+    '收回': () => ask('你想為誰收回這則訊息？', [], [['為所有人收回', '聊天室裡的所有人都不會再看到這則訊息。'], ['為你收回', '只有你看不到這則訊息。']], '移除',
+      choice => { note({ kind: 'unsend', who: choice === 0 ? 'everyone' : 'me', shape: m.shape }); gone('你收回了訊息'); }),
+    '移除': () => ask('要移除這則訊息嗎？', ['只有你看不到這則訊息，聊天室裡的其他人仍會看到。'], [], '移除', () => { note({ kind: 'remove' }); row.remove(); }),
+    '釘選': () => note({ kind: 'pin', shape: m.shape }),
+    '檢舉': () => askMore('選擇問題')
+  };
+  const names = m.me ? ['回覆', ...(text ? ['編輯'] : []), '收回', '釘選', '檢舉'] : ['回覆', '移除', '釘選', '檢舉'];
+  const more = roleButton('⋮', '更多', event => {
+    const menu = make('div', 'menu');
+    closeMenus();
+    fixture.menus++; fixture.menuTrusted = event.isTrusted;
+    menu.setAttribute('role', 'menu');
+    for (const name of names) {
+      const item = make('div', '', name);
+      item.setAttribute('role', 'menuitem');
+      item.onclick = () => { closeMenus(); actions[name](); };
+      menu.append(item);
+    }
+    near(menu, event);
+  }, true);
+  const react = roleButton('☺', '表達心情', event => {
+    const list = make('div', 'reacts');
+    closeMenus();
+    for (const emoji of fixture.reactSet || ['❤', '😆', '😮', '😢', '😠', '👍']) {
+      const item = roleButton('', '', () => { closeMenus(); note({ kind: 'react', emoji }); m.react = emoji; redraw(); }), img = make('img');
+      img.alt = emoji; img.src = face('#fb3');
+      item.append(img);
+      list.append(item);
+    }
+    near(list, event);
+  });
+  const share = roleButton('↗', '轉寄', () => askMore('轉寄'));
+  if (m.me) { hover.append(more, react, share); row.insertBefore(hover, stack); } else { hover.append(share, react, more); row.append(hover); }
+};
+// Facebook can show another message in the same row.
+fixture.swapRows = (a, b) => {
+  const rows = [...document.querySelectorAll('.log [role=row]')], find = text => rows.find(row => row.textContent.includes(text)), x = find(a), y = find(b), keep = [...x.childNodes], style = x.className;
+  x.replaceChildren(...y.childNodes); x.className = y.className;
+  y.replaceChildren(...keep); y.className = style;
+};
+
+function rowOf(t, m) {
+  const row = make('div', m.date ? 'date' : m.me ? 'me' : '');
+  row.setAttribute('role', 'row');
+  if (m.date) { row.append(make('span', '', m.date)); return row; }
+  if (m.receipt) { row.className = 'me'; row.append(make('span', 'who', m.receipt)); return row; }
+  const addLabel = (to, text) => {
+    const outer = make('span', 'sr sr' + (m.hide !== undefined ? m.hide : fixture.labels++ % 3));
+    outer.append(make('span', '', m.foreign ? 'メッセージ ' + m.at + ' ' + t.name + '：' + text
+      : '輸入，訊息已在' + (m.at || '下午1:42') + '由' + (m.me ? '你' : m.who || t.name) + '傳送：' + text));
+    to.append(outer);
+  };
+  if (m.hidden) {
+    const box = make('div', 'bubble');
+    fixture.labels += (3 - fixture.labels % 3) % 3;
+    addLabel(box, m.hidden);
+    row.append(box);
+    return row;
+  }
+  row.append(make('h4', '', m.me ? '你已傳送' : (m.who || t.name) + '已傳送'));
+  const stack = make('div', 'stack');
+  if (!m.me) { const a = make('img', 'avatar'); a.src = face(m.who === '佳穎' ? '#b56576' : t.color); a.alt = m.who || t.name; row.append(a); }
+  if (m.who) stack.append(make('span', 'who', m.who));
+  if (m.quote) addLabel(stack, (m.me || m.in)[0]);
+  if (m.caption) stack.append(make('span', 'caption', m.caption));
+  if (m.edited) stack.append(make('span', 'caption', '已編輯'));
+  if (m.drift) stack.classList.add('drift');
+  if (m.quote) { const q = make('div', 'quoted', m.quote); q.dir = 'auto'; stack.append(q); }
+  if (m.photo) { const p = make('img', 'photo'); p.alt = ''; p.src = photo; stack.append(p); }
+  if (m.shape) {
+    const p = make('img'), [width, height] = m.shape;
+    p.alt = ''; p.src = shapes[m.shape]; p.width = Math.min(width, 200); p.height = p.width * height / width;
+    stack.append(p);
+  }
+  if (m.voice) {
+    // The sound wave is drawn on a canvas, like a sticker can be.
+    const v = make('div', 'voice'), wave = make('canvas');
+    v.setAttribute('role', 'button'); v.setAttribute('aria-label', 'play');
+    wave.width = 160; wave.height = 40; drawSticker(wave.getContext('2d'), 40, '#06f');
+    v.append(wave); stack.append(v);
+  }
+  if (m.sticker) {
+    // Stickers as they may be drawn: a sheet of frames the page moves, a background, a picture or a canvas.
+    let art;
+    if (m.sticker === 'img') { art = make('img'); art.src = stickers.img; art.alt = '小熊揮手'; art.width = art.height = 120; }
+    else if (m.sticker === 'canvas') { art = make('canvas'); art.width = art.height = 240; art.style.width = art.style.height = '120px'; drawSticker(art.getContext('2d'), 240, '#f4a261'); }
+    else {
+      art = make('div');
+      art.setAttribute('role', 'img');
+      art.setAttribute('aria-label', '貓咪跳舞');
+      art.style.cssText = 'width:120px;height:120px;background-repeat:no-repeat;background-position:0px 0px;background-size:' + (m.sticker === 'sheet' ? '480px 240px' : 'contain') +
+        ';background-image:url("' + (m.sticker === 'sheet' ? stickers.sheet : stickers.still) + '")';
+      if (m.sticker === 'sheet') {
+        let at = 0;
+        const timer = setInterval(() => {
+          if (!art.isConnected) { clearInterval(timer); return; }
+          at = (at + 1) % 6;
+          art.style.backgroundPosition = -(at % 4) * 120 + 'px ' + -Math.floor(at / 4) * 120 + 'px';
+        }, 80);
+      }
+    }
+    addLabel(stack, '已附加一張貼圖');
+    stack.append(art);
+  }
+  if (m.file) {
+    const a = make('a', 'attached', m.file);
+    a.href = URL.createObjectURL(new Blob(['下載內容'])); a.download = m.file;
+    stack.append(a);
+  }
+  if (m.video) { const v = make('video', 'clip'); v.preload = 'none'; v.src = 'https://video.xx.fbcdn.net/test.mp4'; stack.append(v); }
+  for (const text of m.me || m.in || []) {
+    if (m.drawing || m.size) {
+      const plain = make('div'), px = m.drawing || m.size;
+      addLabel(plain, text);
+      if (m.drawing) plain.insertAdjacentHTML('beforeend', '<svg role="img" width="' + px + '" height="' + px + '"><circle cx="50%" cy="50%" r="45%" fill="#06f"/></svg>');
+      else {
+        const line = make('div'), e = make('img');
+        e.alt = text; e.src = face('#fb3'); e.style.width = e.style.height = px + 'px';
+        line.dir = 'auto'; line.append(e); plain.append(line);
+      }
+      stack.append(plain);
+      continue;
+    }
+    const b = make('div', m.removed ? 'gone' : 'bubble'), d = make('div', '', text);
+    d.dir = 'auto'; if (!m.quote) addLabel(b, text); b.append(d); stack.append(b);
+  }
+  if (m.react) { const r = make('div', 'react'), e = make('img'); e.alt = m.react === true ? '❤' : m.react; e.src = face('#d22'); r.append(e); stack.append(r); }
+  row.append(stack);
+  if (!fixture.noHover) addHover(row, stack, t, m);
+  return row;
+}
+function drawChat() {
+  const t = current(), pane = document.getElementById('pane');
+  drawList();
+  if (!t) { pane.replaceChildren(); document.getElementById('title').textContent = ''; return; }
+  document.getElementById('title').textContent = fixture.wrongTitle || t.name;
+  const log = make('div', 'log'), box = make('div');
+  log.setAttribute('role', 'grid');
+  log.append(...(chats[t.key] || []).map(m => rowOf(t, m)));
+  box.setAttribute('role', 'textbox'); box.setAttribute('contenteditable', 'true');
+  // The preview is next to the toolbar, not inside it. Order: voice, file, sticker, GIF, editor, emoji, quick emoji.
+  const footer = make('div', 'footer'), preview = make('div', 'preview'), bar = make('div', 'bar'), field = make('input'), wrap = make('div', 'field');
+  fixture.staged = []; fixture.reply = false;
+  const button = (text, label, run) => {
+    const b = make('div', '', text);
+    b.setAttribute('role', 'button');
+    if (!fixture.noLabels || label === '移除附件' || label === '取消回覆' || label === '取消編輯') b.setAttribute('aria-label', label);
+    b.onclick = run;
+    return b;
+  };
+  const drawPreview = () => preview.replaceChildren(
+    ...(fixture.reply ? [make('div', 'tile')].map(tile => {
+      tile.append(make('span', '', '正在回覆 ' + t.name), make('span', 'who', '被回覆的內容'), button('x', '取消回覆', fixture.endReply));
+      return tile;
+    }) : []),
+    ...(fixture.editing ? [make('div', 'tile')].map(tile => {
+      tile.append(make('span', '', '編輯訊息'), button('x', '取消編輯', () => { fixture.editing = null; if (!fixture.keepText) box.replaceChildren(); drawPreview(); }));
+      return tile;
+    }) : []),
+    ...fixture.staged.map(item => {
+      const tile = make('div', 'tile', item.name);
+      tile.append(button('x', '移除附件', () => { fixture.staged.splice(fixture.staged.indexOf(item), 1); drawPreview(); }));
+      return tile;
+    }));
+  const stage = list => {
+    if (fixture.reject) return;
+    setTimeout(() => { fixture.staged.push(...list); drawPreview(); if (fixture.onStage) fixture.onStage(); }, 250);
+  };
+  // Survives reloads, so the test can tell that nothing was sent just before one.
+  const record = extra => localStorage.setItem('sent', Number(localStorage.getItem('sent') || 0) + 1) || fixture.sent.push(Object.assign({ key: t.key, title: document.getElementById('title').textContent, text: '', files: [], reply: fixture.reply }, extra));
+  fixture.record = record;
+  fixture.startEdit = (text, save) => { fixture.editing = save; box.textContent = text; drawPreview(); box.focus(); };
+  // Leaves editing without clearing the editor, so pressing Enter would send a new message.
+  fixture.dropEdit = () => { fixture.editing = null; drawPreview(); };
+  fixture.editing = null;
+  fixture.startReply = () => { fixture.reply = true; drawPreview(); };
+  fixture.endReply = () => { fixture.reply = false; drawPreview(); };
+  field.type = 'file'; field.multiple = true; field.style.display = 'none';
+  field.onchange = () => { const list = [...field.files]; field.value = ''; stage(list); };
+  box.onpaste = event => {
+    const list = [...event.clipboardData.files];
+    if (!list.length) return;
+    event.preventDefault();
+    fixture.pasted += list.length;
+    stage(list);
+  };
+  box.onkeydown = event => {
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    event.preventDefault();
+    if (fixture.stuck || (!box.innerText.trim() && !fixture.staged.length)) return;
+    const text = box.innerText.trim() ? box.innerText.replace(/\n$/, '') : '', files = fixture.staged.splice(0);
+    if (fixture.editing) {
+      const save = fixture.editing;
+      fixture.editing = null;
+      drawPreview();
+      box.replaceChildren();
+      save(text);
+      return;
+    }
+    record({ text, trusted: event.isTrusted, files: files.map(item => item.name) });
+    files.forEach(item => item.text().then(content => fixture.contents.push(item.name.endsWith('.txt') ? content : item.size)));
+    const quoted = fixture.reply ? { quote: '被回覆的內容', caption: '你回覆了 ' + t.name } : {};
+    fixture.reply = false;
+    drawPreview();
+    if (text) {
+      const sent = Object.assign({ me: [text] }, quoted);
+      (chats[t.key] = chats[t.key] || []).push(sent);
+      log.append(rowOf(t, sent));
+      log.scrollTop = log.scrollHeight;
+    }
+    box.replaceChildren();
+  };
+  // Stickers open a dialog. GIFs open a plain layer with no role, like many of Facebook's popups.
+  const picker = (kind, event) => {
+    fixture.trusted = event.isTrusted;
+    const open = document.querySelector('.picker');
+    if (open) { open.remove(); return; }
+    if (fixture.noPicker) return;
+    const layer = make('div', kind === 'gif' ? 'layer' : ''), panel = make('div', 'picker'), grid = make('div', 'grid'), r = footer.getBoundingClientRect();
+    if (kind === 'sticker') panel.setAttribute('role', 'dialog');
+    for (const face of kind === 'sticker' ? ['🐻', '🐰', '🐱', '🐶', '🦊', '🐼'] : ['🎬', '🎞️', '🎉', '🎈', '🕺', '💃']) {
+      const tile = make('div', '', face);
+      tile.onclick = () => { record({ kind, face }); layer.remove(); panel.remove(); };
+      grid.append(tile);
+    }
+    panel.append(grid);
+    panel.style.left = r.left + 60 + 'px'; panel.style.top = r.top - 308 + 'px';
+    layer.append(panel);
+    document.body.append(kind === 'gif' ? layer : panel);
+  };
+  // Recording replaces the editor. The microphone is simulated by the test.
+  const voice = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const strip = make('div', 'recording'), finish = sent => {
+      stream.getTracks().forEach(track => track.stop());
+      if (sent) { fixture.voices++; record({ kind: 'voice' }); }
+      bar.replaceChildren(...tools);
+    };
+    strip.append(button('x', '刪除錄音', () => finish(false)), make('span', '', '0:01'), button('>', '傳送錄音', () => finish(true)));
+    bar.replaceChildren(strip);
+    fixture.finishVoice = finish;
+  };
+  // Grows while it is held. Letting go sends the size it reached, and leaving cancels it.
+  // With fixture.anywhere it ignores leaving and is sent by letting go anywhere on the page.
+  const thumb = t.key === 't/1003', quick = button('', thumb ? '傳送讚' : '傳送快捷表情', () => { }), quickImage = make('img');
+  let heldAt = 0, growing = 0;
+  const stopHold = () => { clearInterval(growing); heldAt = 0; fixture.pressed = false; face2.style.width = face2.style.height = ''; };
+  quickImage.alt = t.key === 't/1001' ? '🎉' : '👍'; quickImage.src = face('#fb3');
+  if (thumb) quick.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#06f"/></svg>';
+  else quick.append(quickImage);
+  const face2 = quick.firstElementChild;
+  quick.onmousedown = () => {
+    fixture.presses++;
+    fixture.pressed = true;
+    heldAt = performance.now();
+    growing = setInterval(() => { face2.style.width = face2.style.height = 24 + Math.min(1, (performance.now() - heldAt) / 1500) * 72 + 'px'; }, 40);
+  };
+  fixture.release = event => {
+    if (!heldAt) return;
+    const time = performance.now() - heldAt, size = time < 500 ? 32 : time < 1200 ? 64 : 128;
+    stopHold();
+    record({ kind: 'official-quick', size, trusted: event.isTrusted });
+    const sent = thumb ? { me: ['👍'], drawing: size } : { me: [quickImage.alt], size };
+    fixture.reply = false;
+    drawPreview();
+    (chats[t.key] = chats[t.key] || []).push(sent);
+    log.append(rowOf(t, sent));
+    log.scrollTop = log.scrollHeight;
+  };
+  quick.onmouseup = fixture.release;
+  quick.onmouseleave = () => { if (!fixture.anywhere) stopHold(); };
+  wrap.append(box, button('☺', '選擇表情符號', () => { }));
+  const sticker = button('S', '選擇貼圖', event => picker('sticker', event)), file = button('F', '附加檔案', () => { });
+  sticker.id = 'sticker';
+  if (!fixture.noField) file.append(field);
+  const tools = [button('M', '錄製語音訊息', voice), file, sticker, button('G', '選擇 GIF', event => picker('gif', event)), wrap, ...(fixture.noQuick ? [] : [quick])];
+  bar.append(...tools);
+  footer.append(bar);
+  pane.replaceChildren(log, preview, footer);
+  log.scrollTop = log.scrollHeight;
+}
+document.addEventListener('mouseup', event => { if (fixture.anywhere && fixture.release) fixture.release(event); });
+document.addEventListener('keydown', event => {
+  fixture.escapes = (fixture.escapes || 0) + (event.key === 'Escape' ? 1 : 0);
+  if (event.key !== 'Escape') return;
+  const open = document.querySelectorAll('.picker,.menu,.reacts,.question');
+  if (!open.length && fixture.reply) fixture.endReply();
+  open.forEach(node => node.remove());
+});
+fixture.modal = () => {
+  const modal = make('div', 'modal', '輸入 PIN 以還原聊天記錄');
+  modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+  modal.append(make('input'));
+  document.body.append(modal);
+};
+fixture.redraw = drawChat;
+
+const canvas = document.createElement('canvas');
+canvas.width = 480; canvas.height = 320;
+const g = canvas.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 320);
+sky.addColorStop(0, '#8ec5e8'); sky.addColorStop(1, '#f6e3c5');
+g.fillStyle = sky; g.fillRect(0, 0, 480, 320);
+g.fillStyle = '#557a63'; g.beginPath(); g.moveTo(0, 320); g.lineTo(150, 110); g.lineTo(290, 320); g.fill();
+g.fillStyle = '#3f6250'; g.beginPath(); g.moveTo(170, 320); g.lineTo(340, 150); g.lineTo(480, 320); g.fill();
+const painted = [[1280, 800, '#5b8e7d'], [600, 1200, '#b56576'], [120, 90, '#4f7cac']].map(([width, height, color]) => new Promise(done => {
+  const c = document.createElement('canvas');
+  c.width = width; c.height = height;
+  const p = c.getContext('2d');
+  p.fillStyle = color; p.fillRect(0, 0, width, height);
+  p.fillStyle = '#fff'; p.beginPath(); p.arc(width / 2, height / 2, Math.min(width, height) / 4, 0, 7); p.fill();
+  c.toBlob(blob => { shapes[[width, height]] = URL.createObjectURL(blob); done(); });
+}));
+function drawSticker(g, size, color, x = 0, y = 0, look = 0) {
+  g.fillStyle = color; g.beginPath(); g.arc(x + size / 2, y + size / 2, size * 0.4, 0, 7); g.fill();
+  g.fillStyle = '#222';
+  for (const side of [0.38, 0.62]) { g.beginPath(); g.arc(x + size * (side + look), y + size * 0.42, size * 0.05, 0, 7); g.fill(); }
+}
+// The sheet has room for eight frames but only six are drawn, as on a real sheet.
+const stickerArt = [['sheet', 480, 240], ['still', 120, 120], ['img', 120, 120]].map(([name, width, height]) => new Promise(done => {
+  const c = document.createElement('canvas'), p = c.getContext('2d');
+  c.width = width; c.height = height;
+  if (name === 'sheet') for (let i = 0; i < 6; i++) drawSticker(p, 120, ['#e9c46a', '#f4a261', '#e76f51', '#2a9d8f', '#8ab17d', '#f28482'][i], (i % 4) * 120, Math.floor(i / 4) * 120, (i - 2.5) * 0.02);
+  else drawSticker(p, 120, name === 'still' ? '#2a9d8f' : '#e76f51');
+  c.toBlob(blob => { stickers[name] = URL.createObjectURL(blob); done(); });
+}));
+canvas.toBlob(async blob => {
+  await Promise.all(painted.concat(stickerArt));
+  photo = URL.createObjectURL(blob);               // Encrypted chats use blob: pictures too.
+  if (!current()) history.replaceState(null, '', '/messages/t/1001/');
+  drawChat();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1906 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-__NONCE__'; img-src data: https://*.fbcdn.net https://*.facebook.com https://*.fbsbx.com; media-src https://*.fbcdn.net https://*.facebook.com https://*.fbsbx.com; base-uri 'none'; form-action 'none'">
+<title>Messenger Window</title>
+<style>
+:root {
+  --canvas: #e6ecf5; --panel: #ffffff; --sunken: #f2f5fa; --hover: #f0f4fb;
+  --ink: #152036; --muted: #5d6a83; --line: #dde4f0; --outline: #b9c2d3;
+  --accent: #2b5fe8; --accent-strong: #1f4cc4; --accent-soft: #e4ecff; --on-accent: #ffffff;
+  --bubble: #eef0f4; --mine: #0a6cff; --coral: #f2553f; --ok: #17935f; --warn: #a86500; --warn-soft: #fff3dc; --bad: #cf3a30;
+  --shadow: 0 1px 2px rgba(28, 48, 92, .05), 0 8px 24px rgba(28, 48, 92, .06);
+  --float: 0 12px 40px rgba(18, 32, 66, .2);
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --canvas: #0c1018; --panel: #151b27; --sunken: #1c2433; --hover: #1d2636;
+  --ink: #e8edf7; --muted: #98a5bd; --line: #273145; --outline: #4b5872;
+  --accent: #7c9eff; --accent-strong: #9bb5ff; --accent-soft: #1f2e55; --on-accent: #0b1430;
+  --bubble: #2a3346; --mine: #0a6cff; --coral: #ff7a67; --ok: #4cc795; --warn: #f0b95a; --warn-soft: #33291a; --bad: #ff8279;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, .03);
+  --float: 0 16px 48px rgba(0, 0, 0, .55);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template-columns: 64px minmax(270px, 336px) minmax(0, 1fr); gap: 0 10px;
+  padding: 2px 10px 10px 0; overflow: hidden; background: var(--canvas); color: var(--ink);
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", sans-serif; user-select: none;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 9px; background: transparent content-box; transition: background-color .2s; }
+:hover::-webkit-scrollbar-thumb, :focus-within::-webkit-scrollbar-thumb { background-color: var(--line); }
+::-webkit-scrollbar-thumb:hover { background-color: var(--outline); }
+h1, h2, h3, p { margin: 0; }
+
+/* Rail */
+.rail { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-right: -10px; padding: 6px 0 2px; }
+.rail .gap { flex: 1; }
+.rail button { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: var(--muted); transition: background .15s, color .15s, transform .1s; }
+.rail button:hover { background: color-mix(in srgb, var(--panel) 60%, transparent); color: var(--ink); }
+.rail button[aria-pressed="true"] { color: var(--accent); }
+.rail .view[aria-pressed="true"] { background: var(--panel); box-shadow: var(--shadow); }
+.rail .lang { font-size: 12.5px; font-weight: 700; }
+.badge { position: absolute; top: 3px; right: 1px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--coral); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+[data-theme="dark"] .badge { color: #2b0903; }
+
+/* Panels */
+.panel { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+.avatar { position: relative; display: block; flex: none; width: 46px; height: 46px; }
+.avatar > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.avatar .letter { display: grid; place-items: center; background: hsl(var(--hue) 62% 88%); color: hsl(var(--hue) 55% 30%); font-size: 17px; font-weight: 650; }
+[data-theme="dark"] .avatar .letter { background: hsl(var(--hue) 32% 25%); color: hsl(var(--hue) 75% 84%); }
+.avatar.pair > * { width: 70%; height: 70%; }
+.avatar.pair > :first-child { inset: 0 0 auto auto; }
+.avatar.pair > :last-child { inset: auto auto 0 0; box-shadow: 0 0 0 2px var(--panel); }
+
+/* Conversation list */
+.list-head { padding: 18px 18px 10px; }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -8px 10px 0; }
+.list-head h1 { font-size: 23px; font-weight: 680; line-height: 1.25; letter-spacing: -.01em; }
+.search { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; border-radius: 12px; background: var(--sunken); color: var(--muted); }
+.search:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.search svg { width: 17px; height: 17px; }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); }
+::placeholder { color: var(--muted); opacity: 1; }
+.filters { display: flex; gap: 6px; margin-top: 10px; }
+.filters button { padding: 3px 12px; border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 550; }
+.filters button:hover { background: var(--hover); }
+.filters button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
+.threads { flex: 1; min-height: 0; margin: 0; padding: 2px 8px 8px; list-style: none; overflow-y: auto; }
+.thread { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 9px 10px; border-radius: 14px; text-align: left; transition: background .12s, transform .1s; }
+.thread:hover { background: var(--hover); }
+.thread[aria-current="true"] { background: var(--accent-soft); }
+.thread:focus-visible { outline-offset: -2px; }
+.thread .top, .thread .bottom { display: flex; align-items: baseline; gap: 8px; }
+.thread .name { flex: 1; overflow: hidden; font-weight: 570; text-overflow: ellipsis; white-space: nowrap; }
+.thread time { flex: none; color: var(--muted); font-size: 12px; }
+.thread .snippet { flex: 1; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.thread .dot { flex: none; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--coral); }
+.thread.unread .name { font-weight: 720; }
+.thread.unread .snippet { color: var(--ink); font-weight: 570; }
+.foot { display: flex; align-items: center; gap: 8px; padding: 10px 18px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.foot span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.state { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.state.ok { background: var(--ok); } .state.error { background: var(--bad); }
+.state.busy { background: var(--warn); animation: pulse 1.2s ease-in-out infinite; }
+.memory { flex: none; font-variant-numeric: tabular-nums; }
+.skeleton { display: grid; grid-template-columns: 46px 1fr; gap: 12px; padding: 9px 10px; }
+.skeleton i { border-radius: 8px; background: var(--sunken); animation: pulse 1.4s ease-in-out infinite; }
+.skeleton i:first-child { height: 46px; border-radius: 50%; }
+.skeleton div { display: grid; gap: 9px; align-content: center; }
+.skeleton div i { height: 11px; } .skeleton div i:first-child { width: 48%; height: 11px; border-radius: 8px; } .skeleton div i:last-child { width: 82%; }
+.none { padding: 28px 16px; color: var(--muted); text-align: center; }
+
+/* Chat */
+.chat-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--line); }
+.chat-head .avatar { width: 42px; height: 42px; }
+.chat-head .who { flex: 1; min-width: 0; }
+.chat-head h2 { overflow: hidden; font-size: 16px; font-weight: 660; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.check { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.check svg { width: 14px; height: 14px; }
+.check .dot { flex: none; width: 8px; height: 8px; margin: 0 1px; border-radius: 50%; background: var(--outline); }
+.check.now { color: var(--ok); } .check.now .dot { background: var(--ok); }
+.check .safe { display: inline-flex; color: var(--ok); opacity: .85; }
+#chat-avatar { position: relative; }
+#chat-avatar.online::after { content: ""; position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border: 2px solid var(--panel); border-radius: 50%; background: #2cb85c; }
+.check.ok { color: var(--ok); } .check.warn { color: var(--warn); }
+.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 11px; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; transition: background .12s, color .12s; }
+.ghost:hover { background: var(--hover); color: var(--ink); }
+.ghost svg { width: 18px; height: 18px; }
+.solid { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 18px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 620; }
+.solid:hover { background: var(--accent-strong); }
+.back { display: none; padding: 0 8px; margin-left: -10px; }
+.banner { display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 9px 10px 9px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+.banner span { flex: 1; }
+.banner .ghost { height: 30px; color: inherit; }
+.messages { position: relative; flex: 1; min-height: 0; padding: 14px 16px 8px; overflow-y: auto; overflow-anchor: none; user-select: text; }
+.older { display: block; margin: 0 auto 10px; height: 32px; }
+.msg { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 8px; margin-top: 2px; }
+.msg.first { margin-top: 12px; }
+.msg.reacted { margin-bottom: 15px; }
+.msg .avatar { grid-column: 1; align-self: end; width: 28px; height: 28px; }
+.msg .avatar .letter { font-size: 12px; }
+.msg .body { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.msg.out { grid-template-columns: minmax(0, 1fr); }
+.msg.out .body { grid-column: 1; align-items: flex-end; }
+.sender { margin: 0 0 3px 12px; color: var(--muted); font-size: 12px; }
+.stack { position: relative; min-width: 0; max-width: min(72%, 564px); }
+.bubble { padding: 8px 12px; border-radius: 18px; background: var(--bubble); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.msg.in:not(.last) .line .bubble, .msg.in:not(.last) .picture { border-bottom-left-radius: 4px; } .msg.in:not(.first) .line .bubble, .msg.in:not(.first) .picture { border-top-left-radius: 4px; }
+.msg.out:not(.last) .line .bubble, .msg.out:not(.last) .picture { border-bottom-right-radius: 4px; } .msg.out:not(.first) .line .bubble, .msg.out:not(.first) .picture { border-top-right-radius: 4px; }
+.msg.out .bubble { background: var(--mine); color: #fff; }
+/* Removed messages are only an outline */
+.msg .bubble.removed, .msg.out .bubble.removed { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--outline); }
+.msg .bubble.big { padding: 2px 0; background: none; font-size: 32px; line-height: 1.25; }
+.bubble a { color: inherit; text-underline-offset: 2px; }
+.bubble.chip { display: flex; align-items: center; gap: 10px; text-align: left; }
+.bubble.chip small { display: block; opacity: .78; font-size: 12px; }
+button.bubble:hover { filter: brightness(.97); }
+/* The quoted message sits behind the reply */
+.replied { display: flex; align-items: center; gap: 5px; margin: 4px 12px; color: var(--muted); font-size: 12px; }
+.replied svg { width: 13px; height: 13px; }
+.quoted { max-width: min(64%, 480px); padding: 8px 12px; border-radius: 18px; background: color-mix(in srgb, var(--bubble) 58%, var(--panel)); color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.quoted span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.answer .quoted { margin-bottom: -12px; padding-bottom: 19px; }
+.answer .line { position: relative; z-index: 1; }
+.answer .stack > .bubble:not(.big) { box-shadow: 0 0 0 2px var(--panel); }
+.picture { display: block; width: 100%; height: auto; border-radius: 18px; background: var(--sunken); }
+.reaction { position: absolute; right: 4px; bottom: -15px; z-index: 2; padding: 0 5px; border-radius: 11px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .12); font: 13px/21px "Segoe UI Emoji", "Segoe UI", sans-serif; white-space: nowrap; }
+.note { margin: 20px auto 8px; max-width: 80%; color: var(--muted); font-size: 12px; font-weight: 550; text-align: center; }
+.receipt { margin: 4px 2px 0; color: var(--muted); font-size: 12px; text-align: right; }
+.jump { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--panel); color: var(--accent-strong); box-shadow: var(--float); }
+.write { container-type: inline-size; margin: 4px 12px 12px; }
+.composer { display: flex; align-items: flex-end; gap: 1px; }
+.field { display: flex; flex: 1; align-items: flex-end; min-width: 0; margin: 0 5px; border-radius: 20px; background: var(--sunken); }
+.field:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.field textarea { flex: 1; min-width: 0; max-height: 160px; padding: 9px 2px 9px 15px; border: 0; outline: 0; background: none; font-size: 15px; line-height: 20px; resize: none; user-select: text; }
+.replying { display: flex; align-items: center; gap: 10px; padding: 7px 4px 9px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.replying > svg { width: 17px; height: 17px; }
+.replying div { flex: 1; min-width: 0; }
+.replying b, .replying span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replying b { color: var(--ink); font-size: 13px; font-weight: 620; }
+.replying button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
+.replying button:hover { background: var(--hover); color: var(--ink); }
+.replying button svg { width: 15px; height: 15px; }
+@container (max-width: 420px) { .typing .extra { display: none; } }
+.files { display: flex; gap: 8px; padding: 4px 4px 10px; overflow-x: auto; }
+.file { position: relative; display: flex; align-items: center; gap: 10px; flex: none; max-width: 230px; padding: 6px 34px 6px 6px; border-radius: 13px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.file .thumb { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); object-fit: cover; }
+.file div { min-width: 0; font-size: 12.5px; line-height: 1.4; }
+.file b { display: block; overflow: hidden; font-weight: 570; text-overflow: ellipsis; white-space: nowrap; }
+.file small { color: var(--muted); font-size: 11.5px; }
+.file button { position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -12px; border-radius: 8px; color: var(--muted); }
+.file button:hover { background: var(--hover); color: var(--ink); }
+.file button svg { width: 14px; height: 14px; }
+.composer button { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--accent); flex: none; transition: background .12s, transform .1s; }
+.composer button:disabled { opacity: .5; }
+.composer .tool:hover:enabled, .composer .tool[aria-expanded="true"], .composer .like:hover:enabled { background: var(--hover); }
+.composer .like { font: 24px/1 "Segoe UI Emoji", sans-serif; touch-action: none; }
+.composer .like.held { opacity: 0; }
+.grown { position: absolute; right: 18px; bottom: 18px; z-index: 4; font: 24px/1 "Segoe UI Emoji", sans-serif; pointer-events: none; transition: font-size .09s linear; }
+.grown.full { animation: shake .16s linear infinite alternate; }
+.composer .send { background: var(--accent); color: var(--on-accent); transition: background .15s, opacity .15s; }
+.composer .send:hover:enabled { background: var(--accent-strong); }
+.composer .send:disabled { opacity: 1; background: var(--line); color: var(--muted); }
+.spinner { width: 17px; height: 17px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+
+.line { display: flex; align-items: center; gap: 4px; width: 100%; }
+.msg.out .line { flex-direction: row-reverse; }
+.acts { display: flex; align-items: center; flex: none; opacity: 0; transition: opacity .12s; }
+.msg.out .acts { flex-direction: row-reverse; }
+.msg:hover .acts, .acts:focus-within { opacity: 1; }
+.acts button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); }
+.acts button:hover { background: var(--hover); color: var(--ink); }
+.acts svg { width: 16px; height: 16px; }
+.acts time { padding: 0 6px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.picture-button { display: block; width: 240px; max-width: 100%; border-radius: 18px; cursor: zoom-in; }
+.msg.out .picture-button { margin-left: auto; }
+/* Stickers keep their own size and transparency. An animated one is a sheet of frames moved inside its box. */
+.sticker { position: relative; flex: none; max-width: 100%; overflow: hidden; }
+.sticker img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; user-select: none; }
+.sticker.single img { width: 100%; height: 100%; object-fit: contain; }
+audio { max-width: 100%; width: 320px; height: 42px; }
+.emoji { position: absolute; right: 16px; bottom: 84px; z-index: 3; width: min(348px, calc(100% - 32px)); max-height: min(330px, calc(100% - 170px)); padding: 4px 12px 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: var(--float); overflow-y: auto; }
+.emoji h3 { padding: 10px 4px 4px; color: var(--muted); font-size: 12px; font-weight: 620; }
+.emoji div { display: grid; grid-template-columns: repeat(8, 1fr); }
+.emoji button { aspect-ratio: 1; border-radius: 10px; font: 22px/1 "Segoe UI Emoji", sans-serif; }
+.emoji button:hover, .emoji button:focus-visible { background: var(--hover); outline: 0; }
+.drop { position: absolute; inset: 10px; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 10px; border: 2px dashed var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent-soft) 92%, transparent); color: var(--accent-strong); font-size: 16px; font-weight: 620; pointer-events: none; }
+.drop svg { width: 30px; height: 30px; }
+
+/* Message menu and questions */
+.actions { position: fixed; z-index: 7; width: 264px; max-height: calc(100vh - 16px); padding: 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: var(--float); overflow-y: auto; }
+.actions .reactions { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 2px 2px 8px; border-bottom: 1px solid var(--line); }
+.actions .reactions button { width: 38px; height: 38px; border-radius: 50%; font: 24px/38px "Segoe UI Emoji", sans-serif; text-align: center; transition: transform .12s, background .12s; }
+.actions .reactions button:hover:enabled, .actions .reactions button:focus-visible { background: var(--hover); outline: 0; transform: scale(1.18); }
+.actions .reactions button:disabled { opacity: .45; }
+.actions .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 38px; padding: 8px 11px; border-radius: 11px; text-align: left; }
+.actions .item:hover:enabled, .actions .item:focus-visible { background: var(--hover); outline: 0; }
+.actions .item:disabled { opacity: .5; }
+.actions .item.chosen:disabled { opacity: 1; background: var(--hover); }
+.actions .item svg { width: 18px; height: 18px; color: var(--muted); }
+.actions .danger, .actions .danger svg { color: var(--bad); }
+.actions .wait { height: 14px; margin: 12px 11px; border-radius: 7px; background: var(--sunken); animation: pulse 1.2s ease-in-out infinite; }
+.actions p { padding: 8px 11px; color: var(--muted); font-size: 13px; }
+dialog.ask { width: min(460px, calc(100vw - 48px)); }
+.ask .scroll p { margin: 4px 0 10px; color: var(--muted); }
+.choice { display: grid; grid-template-columns: 20px 1fr; gap: 12px; margin: 6px 0; padding: 12px; border-radius: 14px; background: var(--sunken); cursor: pointer; }
+.choice:has(input:checked) { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.choice input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+.choice b { display: block; font-weight: 620; } .choice span { color: var(--muted); font-size: 13px; }
+.ask footer .ghost { height: 38px; } .solid:disabled, .ask .ghost:disabled { opacity: .55; }
+.solid.danger { background: #d13b31; color: #fff; } .solid.danger:hover:enabled { background: #b72f26; }
+.solid .spinner { margin-right: 8px; }
+
+/* Inline parts of the official page: the window shows the page inside this frame */
+.scrim { position: fixed; inset: 0; z-index: 6; background: rgba(10, 16, 30, .36); }
+.frame { position: fixed; z-index: 7; border-radius: 20px; background: var(--panel); box-shadow: var(--float); }
+.scrim.clear { background: none; }
+.frame.bare .bar { display: none; }
+.frame.below { display: flex; flex-direction: column; justify-content: flex-end; }
+.frame .bar { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 6px 0 16px; }
+.frame b { flex: none; font-weight: 640; }
+.frame span { flex: 1; overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.frame button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--muted); }
+.frame button:hover { background: var(--hover); color: var(--ink); }
+.frame svg { width: 17px; height: 17px; }
+dialog.viewer { width: 100vw; height: 100vh; max-width: none; max-height: none; border: 0; border-radius: 0; background: rgba(8, 11, 18, .95); color: #eef2fa; }
+.viewer .tools { display: flex; justify-content: flex-end; gap: 6px; padding: 12px; }
+.viewer .ghost { color: #dfe6f3; }
+.viewer .ghost:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+#viewer-body { flex: 1; display: grid; place-items: center; min-height: 0; padding: 0 24px 24px; }
+#viewer-body > * { max-width: 100%; max-height: calc(100vh - 100px); border-radius: 8px; }
+
+/* Full-panel states */
+.center { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 32px; text-align: center; }
+.center .mark { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 8px; border-radius: 34%; background: var(--accent-soft); color: var(--accent); }
+.center .mark svg { width: 30px; height: 30px; }
+.center h2 { font-size: 18px; font-weight: 660; }
+.center p { max-width: 42ch; color: var(--muted); text-wrap: pretty; }
+.center .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+
+/* Menu, dialogs, toast */
+.menu { position: fixed; left: 62px; bottom: 12px; z-index: 5; width: 262px; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: var(--float); }
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 11px; border-radius: 11px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); outline: 0; }
+.menu svg { width: 18px; height: 18px; color: var(--muted); }
+.menu hr { margin: 5px 10px; border: 0; border-top: 1px solid var(--line); }
+dialog { width: min(760px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--ink); box-shadow: var(--float); }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgba(10, 16, 30, .45); }
+dialog header { padding: 20px 24px 4px; } dialog header h2 { font-size: 19px; font-weight: 680; }
+dialog .scroll { padding: 10px 24px; overflow-y: auto; user-select: text; }
+dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 24px 18px; }
+dialog h3 { margin: 12px 0 8px; color: var(--muted); font-size: 12.5px; font-weight: 620; }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px 24px; }
+.keys div { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+.keys i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--sunken); color: var(--accent); font-style: normal; font-size: 12px; font-weight: 700; }
+.keys svg { width: 17px; height: 17px; }
+.keys b { display: block; font-weight: 620; } .keys span { color: var(--muted); font-size: 13px; }
+.notes { margin: 0; padding-left: 18px; } .notes li { margin: 5px 0; }
+.path { padding: 9px 12px; border-radius: 10px; background: var(--sunken); color: var(--muted); font: 12px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
+dialog pre { margin: 10px 0 0; padding: 12px; border-radius: 12px; background: var(--sunken); font: 11.5px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.toast { position: fixed; left: calc(50% + 32px); bottom: 96px; z-index: 9; display: flex; align-items: center; gap: 8px; max-width: min(620px, calc(100vw - 110px)); padding: 10px 10px 10px 18px; border-radius: 14px; background: #1a2439; color: #f2f5fc; box-shadow: var(--float); transform: translateX(-50%); }
+[data-theme="dark"] .toast { background: #e8edf7; color: #152036; }
+.toast .ghost { height: 30px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.toast .ghost:hover { background: rgba(127, 140, 170, .25); color: inherit; }
+
+/* Press feedback and short entrance motion. Nothing moves for people who ask for less motion. */
+.rail button:active, .composer .tool:active:enabled, .composer .send:active:enabled, .acts button:active, .solid:active:enabled, .ghost:not(.jump):active:enabled { transform: scale(.94); }
+.thread:active { transform: scale(.985); }
+.menu:not([hidden]), .actions:not([hidden]) { animation: pop .14s ease-out; }
+.emoji:not([hidden]) { animation: pop .16s ease-out; transform-origin: 100% 100%; }
+dialog[open] { animation: pop .18s ease-out; }
+dialog[open]::backdrop, .scrim:not([hidden]) { animation: fade .18s ease-out; }
+.toast:not([hidden]), .jump:not([hidden]) { animation: rise .2s ease-out; }
+.composer .send:not([hidden]) { animation: pop .12s ease-out; }
+@keyframes pop { from { opacity: 0; transform: translateY(4px) scale(.97); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } to { transform: translate(-50%, 0); } }
+@keyframes shake { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (max-width: 820px) {
+  body { grid-template-columns: 64px minmax(0, 1fr); }
+  body:not(.reading) .chat, body.reading .list { display: none; }
+  .back { display: inline-flex; }
+  .chat-head .ghost span { display: none; }
+  .file { max-width: 190px; }
+}
+@media (max-height: 470px) { .rail { gap: 0; } .rail button { height: 38px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation-duration: 2.4s !important; transition: none !important; }
+  .menu, .actions, .emoji, dialog, dialog::backdrop, .scrim, .toast, .jump, .composer .send { animation: none !important; }
+  .rail button:active, .composer button:active, .acts button:active, .solid:active, .ghost:active, .thread:active { transform: none !important; }
+}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.500 7v8a2.500 2.500 0 0 1-2.500 2.500h-7.500L7 21v-3.500H5A2.500 2.500 0 0 1 2.500 15V7A2.500 2.500 0 0 1 5 4.500z"/><path d="M8 9.500h8M8 13h5"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M3 9h18M6.500 6.800h.01M9.200 6.800h.01"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.500a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.200A8.300 8.300 0 0 1 9.800 4a8.300 8.300 0 1 0 10.200 10.200z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.800v2M12 19.200v2M2.800 12h2M19.200 12h2M5.500 5.500l1.400 1.400M17.100 17.100l1.400 1.400M5.500 18.500l1.400-1.400M17.100 6.900l1.400-1.400"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.500h6l-.8 6 3.300 3.500v1.500h-11V13l3.300-3.500zM12 14.500V21"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="2.800"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><path d="M12 3.500v10M8 9.800l4 4 4-4M4 15v3a2.500 2.500 0 0 0 2.500 2.500h11A2.500 2.500 0 0 0 20 18v-3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19.500v-15M5.500 11L12 4.500l6.500 6.500"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.500l-8.300 8.300a5.200 5.200 0 0 1-7.400-7.400l8.700-8.700a3.500 3.500 0 0 1 5 5l-8.700 8.600a1.700 1.700 0 0 1-2.500-2.400l7.800-7.800"/></symbol>
+  <symbol id="i-sticker" viewBox="0 0 24 24"><path d="M20.500 13V7A3.500 3.500 0 0 0 17 3.500H7A3.500 3.500 0 0 0 3.500 7v10A3.500 3.500 0 0 0 7 20.500h6zM20.500 13H17a4 4 0 0 0-4 4v3.500M8.500 9.500h.01M14.500 9.500h.01M8.500 13a4 4 0 0 0 3 1.500"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9.800h.01M15 9.800h.01M8 14a4.800 4.800 0 0 0 8 0"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3.500h3.500l1.800 4.500-2.200 1.600a12 12 0 0 0 6.300 6.300l1.600-2.200 4.500 1.800V19a1.800 1.800 0 0 1-1.900 1.800A16 16 0 0 1 3.200 5.400 1.800 1.800 0 0 1 5 3.500z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.500" y="8.500" width="12" height="12" rx="2.500"/><path d="M15.500 8.500V6A2.500 2.500 0 0 0 13 3.500H6A2.500 2.500 0 0 0 3.500 6v7A2.500 2.500 0 0 0 6 15.500h2.500"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.500 3.500H7.500A2 2 0 0 0 5.500 5.500v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-10zM13.500 3.500v5h5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></symbol>
+  <symbol id="i-sunrise" viewBox="0 0 24 24"><path d="M3.500 18.500h17M7 18.500a5 5 0 0 1 10 0M12 5v3.500M5.300 9.800l1.800 1.600M18.700 9.800l-1.800 1.600"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.500h6L10.500 21 19 10.500h-6z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.500" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.500" y="4" width="17" height="16" rx="3.500"/><circle cx="8.800" cy="9.300" r="1.600"/><path d="M4 17l4.500-4 3 2.500 4-4.500 4.800 5"/></symbol>
+  <symbol id="i-gif" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10.200 10.200a2.300 2.300 0 1 0 0 3.700v-1.700H8.900M13 9.700v4.600M15.700 14.300V9.700h2.600M15.700 12h2.200"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9.500 6L4 11.500 9.500 17M4.500 11.500H14a6 6 0 0 1 6 6V19"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.500 4.500L4 9l4.500 4.500M4.500 9H14a5.500 5.500 0 0 1 0 11H9"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 6.500h15M9.500 6.500V4h5v2.500M6.500 6.500l1 13.500h9l1-13.500M10.500 10.500v6M13.500 10.500v6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.500 19.500l1-4.500L16 4.500a2.100 2.100 0 0 1 3.500 3.500L9 18.500zM14 6.500l3.500 3.500"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.500 21V4c4-2 8 2 13 0v9.500c-5 2-9-2-13 0"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="M14.500 6l5.500 5.500-5.500 5.500M19.500 11.500H10a6 6 0 0 0-6 6V19"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM8.800 12l2.300 2.300 4.200-4.500"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4L2.800 19.500h18.400zM12 10v4.500M12 17h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11.500A8 8 0 1 0 18 17M20 5.500v6h-6"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8 3v5M16 3v5M5.500 8h13v3.500a6.500 6.500 0 0 1-13 0zM12 18v3"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.600 2.600 0 1 1 3.700 2.400c-.8.400-1.200.9-1.200 1.800M12 16.800h.01"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.500-6.500 5 13L17 12h4"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8.500M7 6.200a8 8 0 1 0 10 0"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.500 4.500 0 0 0 6.400 0l3-3A4.500 4.500 0 0 0 13 4.600l-1 1M14 10a4.500 4.500 0 0 0-6.400 0l-3 3a4.500 4.500 0 0 0 6.400 6.400l1-1"/></symbol>
+</svg>
+
+<nav class="rail" id="rail">
+  <button class="view" id="tab-chat" data-icon="chat"><span class="badge" id="badge" hidden></span></button>
+  <button class="view" id="tab-official" data-icon="window" hidden></button>
+  <span class="gap"></span>
+  <button id="mute"></button>
+  <button id="theme"></button>
+  <button id="pin" data-icon="pin"></button>
+  <button id="language" class="lang"></button>
+  <button id="hide" data-icon="tray"></button>
+  <button id="more" data-icon="more" aria-haspopup="menu" aria-expanded="false"></button>
+</nav>
+
+<aside class="panel list">
+  <div class="list-head">
+    <div class="title"><h1 data-t="chats"></h1><button class="ghost" id="all-chats" data-icon="plus"><span data-t="allChats"></span></button></div>
+    <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" spellcheck="false" autocomplete="off"></label>
+    <div class="filters"><button id="f-all" data-t="all"></button><button id="f-unread" data-t="unread"></button></div>
+  </div>
+  <ul class="threads" id="threads"></ul>
+  <div class="foot"><span class="state" id="state"></span><span id="status"></span><span class="memory" id="memory"></span></div>
+</aside>
+
+<main class="panel chat">
+  <div class="center" id="blank"></div>
+  <div id="conversation" hidden style="display:contents">
+    <div class="chat-head" id="chat-head">
+      <button class="ghost back" id="back" data-icon="back"></button>
+      <div id="chat-avatar"></div>
+      <div class="who"><h2 id="chat-name"></h2><div class="check" id="check"></div></div>
+      <button class="ghost" id="chat-tools" data-icon="phone"><span data-t="header"></span></button>
+    </div>
+    <div class="banner" id="attention" hidden><span data-t="attention"></span><button class="ghost" id="attention-go" data-t="showIt"></button></div>
+    <div class="banner" id="waiting" hidden><span data-t="waiting"></span><button class="ghost" id="waiting-go" data-t="showIt"></button></div>
+    <section class="messages" id="messages" tabindex="0"></section>
+    <button class="ghost jump" id="jump" data-t="newMessages" hidden></button>
+    <div class="emoji" id="emoji-panel" hidden></div>
+    <div class="write" id="write">
+      <div class="replying" id="replying" hidden><svg aria-hidden="true"><use href="#i-reply"/></svg><div><b id="reply-title"></b><span id="reply-text"></span></div><button id="reply-cancel" data-icon="close"></button></div>
+      <div class="files" id="files" hidden></div>
+      <form class="composer" id="composer">
+        <button type="button" class="tool extra" id="voice" data-icon="mic"></button>
+        <button type="button" class="tool" id="attach" data-icon="photo"></button>
+        <button type="button" class="tool extra" id="sticker" data-icon="sticker"></button>
+        <button type="button" class="tool extra" id="gif" data-icon="gif"></button>
+        <div class="field">
+          <textarea id="input" rows="1" maxlength="5000"></textarea>
+          <button type="button" class="tool" id="emoji" data-icon="smile" aria-expanded="false"></button>
+        </div>
+        <button type="button" class="like" id="like"></button>
+        <button class="send" id="send"></button>
+      </form>
+    </div>
+    <div class="grown" id="grown" aria-hidden="true" hidden></div>
+    <div class="drop" id="drop" data-icon="clip" hidden><span data-t="dropHere"></span></div>
+  </div>
+</main>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<dialog id="dialog"><header><h2 id="dialog-title"></h2></header><div class="scroll" id="dialog-body"></div><footer id="dialog-foot"></footer></dialog>
+<dialog class="viewer" id="viewer">
+  <div class="tools"><button class="ghost" id="viewer-save" data-icon="tray"><span data-t="saveImage"></span></button><button class="ghost" id="viewer-close" data-icon="close"></button></div>
+  <div id="viewer-body"></div>
+</dialog>
+<div class="scrim" id="scrim" hidden></div>
+<div class="actions" id="actions" role="menu" hidden></div>
+<dialog class="ask" id="ask"><header><h2 id="ask-title"></h2></header><div class="scroll" id="ask-body"></div><footer id="ask-foot"></footer></dialog>
+<div class="frame" id="frame" hidden><div class="bar"><b id="frame-title"></b><span id="frame-hint"></span><button id="frame-close" data-icon="close"></button></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script nonce="__NONCE__">
+'use strict';
+const TEXT = {
+  chats: ['聊天', 'Chats'], all: ['全部', 'All'], unread: ['未讀', 'Unread'], search: ['搜尋已載入的對話', 'Search loaded chats'],
+  official: ['完整官方頁面', 'Full official page'], goOfficial: ['開啟完整官方頁面', 'Open full official page'],
+  saved: ['上次的內容，正在更新…', 'Saved copy, updating…'],
+  savedSlow: ['更新時間較久，這是上次的內容', 'Still updating. This is a saved copy'],
+  savedError: ['目前無法更新，這是上次的內容', 'Could not update. This is a saved copy'],
+  savedPlaceholder: ['可以先輸入，更新完成後再送出', 'Write now, then send once updated'],
+  connecting: ['正在更新，完成後就能使用。', 'Still updating. This will be available shortly.'],
+  quickOn: ['快速開啟：已開啟', 'Quick open: on'], quickOff: ['快速開啟：已關閉', 'Quick open: off'],
+  quickStarted: ['已開啟快速開啟', 'Quick open is on'],
+  quickStopped: ['已關閉快速開啟，並刪除保存的內容', 'Quick open is off and the saved copy was deleted'],
+  warmSome: ['隱藏後：保留 30 分鐘，再開免等', 'After hiding: keep 30 min, reopen instantly'],
+  warmAlways: ['隱藏後：一直保留，再開免等', 'After hiding: keep until exit'],
+  warmOff: ['隱藏後：立即釋放記憶體', 'After hiding: free memory at once'],
+  warmSomeNote: ['隱藏後 30 分鐘內再打開會立即顯示，這段時間記憶體用量和開著時差不多，之後自動釋放', 'Opens instantly within 30 minutes of hiding. Memory stays about as when open, then is freed.'],
+  warmAlwaysNote: ['隱藏後一直保留網頁，再打開都會立即顯示，但記憶體用量會和開著時差不多', 'The page is kept after hiding, so it always opens instantly, but it uses about as much memory as when open.'],
+  warmOffNote: ['隱藏後立即釋放記憶體，再打開需要重新載入', 'Memory is freed when hidden. Opening again reloads the page.'],
+  bootOn: ['開機時先準備好：已開啟', 'Prepare at Windows sign-in: on'],
+  bootOff: ['開機時先準備好：已關閉', 'Prepare at Windows sign-in: off'],
+  bootOnNote: ['登入 Windows 後會在背景載入聊天並暫停，第一次打開就不用等；打開前記憶體用量和開著時差不多', 'After you sign in to Windows, chats load in the background and pause, so the first open is instant. Until then it uses about as much memory as when open.'],
+  bootOffNote: ['登入 Windows 後不再自動在背景準備', 'It will no longer prepare in the background when you sign in to Windows.'],
+  bootFailNote: ['無法變更開機設定，請稍後再試', 'Could not change the startup setting. Try again later.'],
+  allChats: ['搜尋與新訊息', 'Search & new'], header: ['通話與設定', 'Calls & settings'], showIt: ['查看', 'Show'],
+  tools: ['Facebook 輸入區', 'Facebook message box'], chat: ['Facebook 聊天區', 'Facebook chat area'],
+  voice: ['錄音', 'Record a voice message'], sticker: ['貼圖', 'Stickers'], gif: ['GIF', 'GIFs'], like: ['傳送 {0}', 'Send {0}'],
+  likeHold: ['傳送 {0}（長按可放大）', 'Send {0} (hold to make it bigger)'], holdHint: ['放開即可送出，移開則取消', 'Let go to send, move away to cancel'],
+  activeNow: ['在線上', 'Active now'], activeM: ['{0} 分鐘前在線', 'Active {0}m ago'], activeH: ['{0} 小時前在線', 'Active {0}h ago'], activeD: ['{0} 天前在線', 'Active {0}d ago'],
+  actions: ['訊息操作', 'Message actions'], react: ['回應 {0}', 'React {0}'], forward: ['轉寄', 'Forward'],
+  otherMenu: ['改用 Facebook 的選單', 'Use Facebook\'s menu'], editTitle: ['正在編輯訊息', 'Editing message'], cancelEdit: ['取消編輯', 'Cancel editing'],
+  editLost: ['Facebook 已結束編輯，你的修改沒有儲存。', 'Facebook ended editing. Your changes were not saved.'],
+  newReactions: ['這個對話的回應表情不同，已更新，請再選一次。', 'This chat uses other reactions. They are updated now. Choose again.'],
+  replied: ['回覆', 'Reply'], replyTitle: ['正在回覆', 'Replying'], cancelReply: ['取消回覆', 'Cancel reply'], edited: ['已編輯', 'Edited'],
+  recordingNow: ['正在錄音', 'Recording'],
+  recordingOpen: ['請先送出或刪除錄音。', 'Send or delete the recording first.'], discard: ['放棄錄音', 'Discard recording'],
+  emoji: ['表情符號', 'Emoji'],
+  message: ['回應、回覆與更多', 'React, reply and more'], dialog: ['需要你處理', 'Needs your attention'],
+  listTitle: ['搜尋、新訊息與其他對話', 'Search, new messages and other chats'],
+  messageHint: ['將滑鼠移到訊息上，再選擇操作', 'Point at the message, then choose an action'],
+  toolsHint: ['在這裡直接操作，按外側即可關閉', 'Use it here. Click outside to close'],
+  waiting: ['輸入區還有未送出的回覆或附件。', 'A reply or file is still waiting to be sent.'],
+  dropHere: ['放開即可加入附件', 'Drop to attach'], detach: ['移除', 'Remove'], saveImage: ['儲存圖片', 'Save image'],
+  imageSaved: ['圖片已儲存', 'Image saved'], imageFailed: ['無法儲存圖片，請稍後再試。', 'The image could not be saved. Try again shortly.'],
+  downloadStarted: ['正在下載 {0}', 'Downloading {0}'], downloadDone: ['已下載 {0}', 'Downloaded {0}'],
+  downloadStopped: ['{0} 下載失敗', '{0} could not be downloaded'], downloadFailed: ['無法直接下載，請從訊息選單操作。', 'It could not be downloaded directly. Use the message menu.'],
+  openFolder: ['開啟資料夾', 'Open folder'], play: ['播放', 'Play'], download: ['下載', 'Download'],
+  e0: ['表情', 'Smileys'], e1: ['手勢', 'Gestures'], e2: ['愛心與符號', 'Hearts & symbols'], e3: ['生活', 'Everyday'],
+  muteOn: ['目前靜音，按一下開啟聲音', 'Muted. Click to turn sound on'], muteOff: ['目前有聲音，按一下靜音', 'Sound on. Click to mute'],
+  toDark: ['切換為深色', 'Switch to dark'], toLight: ['切換為淺色', 'Switch to light'],
+  pinOn: ['已置頂，按一下取消', 'Always on top. Click to turn off'], pinOff: ['讓視窗保持在最上層', 'Keep window on top'],
+  language: ['Switch to English', '切換為中文'], hide: ['縮到系統匣並釋放記憶體', 'Hide to tray and free memory'], more: ['更多', 'More'],
+  home: ['回到訊息首頁', 'Go to messages home'], reload: ['重新載入聊天頁', 'Reload chat page'], reconnect: ['重新連線', 'Reconnect'], help: ['使用說明', 'Help'],
+  diagnose: ['產生診斷資料', 'Create diagnostics'], exit: ['結束程式', 'Exit'],
+  back: ['返回對話清單', 'Back to chats'], attach: ['加入附件（也可以貼上或拖放）', 'Attach files (or paste or drop them)'],
+  placeholder: ['輸入訊息', 'Aa'],
+  blocked: ['確認聊天對象後才能輸入', 'You can write once the recipient is confirmed'], send: ['送出', 'Send'],
+  verified: ['已核對聊天對象', 'Recipient confirmed'], checking: ['正在核對聊天對象…', 'Confirming recipient…'],
+  unverified: ['無法核對聊天對象，已暫停送出', 'Recipient not confirmed, sending is paused'],
+  attention: ['Facebook 有提示需要你處理，例如 PIN 或通知。', 'Facebook is asking for something, such as a PIN or a notice.'],
+  older: ['載入較早的訊息', 'Load earlier messages'], newMessages: ['查看最新訊息', 'Jump to latest'],
+  noMatch: ['已載入的對話中沒有符合的結果。', 'No loaded chats match.'],
+  noUnread: ['沒有未讀的對話', 'No unread chats'],
+  pickTitle: ['選擇一個對話', 'Pick a chat'], pickText: ['從左側清單開啟對話，訊息會顯示在這裡。', 'Open a chat from the list to see its messages here.'],
+  loadTitle: ['正在載入聊天', 'Loading your chats'], loadText: ['正在從官方頁面同步對話。', 'Syncing chats from the official page.'],
+  slowTitle: ['讀不到對話清單', 'Could not read your chats'],
+  slowText: ['可能是連線較慢，或 Facebook 改了網頁結構。你可以先用官方畫面聊天；若持續發生，請產生診斷資料。', 'The connection may be slow, or Facebook changed its page. You can chat on the official page. If this keeps happening, create diagnostics.'],
+  loginTitle: ['請先登入', 'Sign in first'], loginText: ['請在官方畫面登入 Facebook。登入後會自動回到這裡。', 'Sign in to Facebook on the official page. You will come back here automatically.'],
+  otherTitle: ['官方頁面停在其他位置', 'The official page is somewhere else'], otherText: ['請到官方畫面完成操作，或回到訊息首頁。', 'Finish there on the official page, or go to messages home.'],
+  errorTitle: ['聊天頁載入失敗', 'The chat page did not load'],
+  empty: ['目前讀不到這個對話的訊息。', 'No messages could be read in this chat.'],
+  image: ['圖片', 'Photo'], aSticker: ['貼圖', 'Sticker'], video: ['影片', 'Video'], audio: ['語音訊息', 'Voice message'], file: ['檔案', 'File'], other: ['這裡無法顯示的訊息', 'Message not shown here'],
+  inOfficial: ['按一下在這裡查看', 'Click to view it here'], close: ['關閉', 'Close'], copy: ['複製', 'Copy'], copied: ['已複製', 'Copied'],
+  diagText: ['內容只有網頁結構、尺寸和文字長度，不含姓名、訊息、連結或對話編號。程式不會自動上傳。', 'This has only page structure, sizes and text lengths. It has no names, messages, links or chat IDs, and is never uploaded.'],
+  diagFail: ['聊天頁還沒準備好，請稍後再試。', 'The chat page is not ready yet. Try again shortly.'],
+  memoryTip: ['工作集合計 {0} MB，私人配置 {1} MB，共 {2} 個程序', 'Working set total {0} MB, private {1} MB, {2} processes'],
+  controls: ['功能', 'Controls'], notesTitle: ['注意事項', 'Good to know'], dataTitle: ['登入資料位置（請勿分享 Profile 資料夾）', 'Sign-in data location (never share the Profile folder)']
+};
+const ERRORS = {
+  thread: ['對話已切換，訊息沒有送出。', 'The chat changed. Nothing was sent.', 'official'],
+  recipient: ['無法核對聊天對象，訊息沒有送出。', 'The recipient could not be confirmed. Nothing was sent.', 'official'],
+  composer: ['找不到官方輸入框，訊息沒有送出。', 'The official message box was not found. Nothing was sent.', 'official'],
+  draft: ['官方輸入框裡已有文字，為避免混在一起，訊息沒有送出。', 'The official message box already has text, so nothing was sent.', 'tools'],
+  replyGone: ['找不到要回覆的訊息，因此沒有送出。請重新選擇「回覆」。', 'The message you were replying to is no longer selected, so nothing was sent. Choose Reply again.'],
+  holdMissing: ['目前無法放大這個表情，因此沒有送出。輕按可以傳送一般大小。', 'This emoji cannot be made bigger right now, so nothing was sent. A short press sends the normal size.'],
+  holdBusy: ['附件上傳或通話期間不能放大表情，因此沒有送出。輕按可以傳送一般大小。', 'Emoji cannot be made bigger during uploads or calls, so nothing was sent. A short press sends the normal size.'],
+  holdUnseen: ['沒有看到送出的表情，可能已取消或還在傳送。再試一次前，請先檢查對話。', 'The emoji was not seen in the chat. It may have been cancelled or is still sending. Check the chat before trying again.'],
+  staged: ['輸入區還有未送出的回覆或附件，這次沒有送出。', 'A reply or file is already waiting, so nothing was sent.', 'tools'],
+  dialog: ['Facebook 有提示需要處理，訊息沒有送出。', 'Facebook has a dialog open. Nothing was sent.', 'dialog'],
+  busy: ['對話還在載入，訊息沒有送出，請再試一次。', 'The chat is still loading. Nothing was sent. Try again.'],
+  focus: ['無法使用官方輸入框，訊息沒有送出。', 'The official message box could not be used. Nothing was sent.', 'tools'],
+  suggestion: ['跳出了提及或表情選單，訊息沒有送出。', 'A mention or emoji menu opened. Nothing was sent.', 'tools'],
+  content: ['官方輸入框的內容與你輸入的不同，訊息沒有送出。', 'The official message box did not match your text. Nothing was sent.', 'tools'],
+  attach: ['Facebook 沒有接受附件，因此沒有送出。檔案可能太大或格式不支援。', 'Facebook did not accept the files, so nothing was sent. They may be too large or unsupported.', 'tools'],
+  fileMissing: ['有檔案無法讀取，或檔案是空的。', 'A file could not be read or is empty.'],
+  fileSize: ['每個檔案不能超過 100 MB。', 'Each file can be up to 100 MB.'],
+  fileCount: ['一次最多加入 10 個檔案。', 'You can attach up to 10 files at a time.'],
+  pasteSize: ['貼上的圖片太大，請先存成檔案再加入。', 'The pasted image is too large. Save it as a file, then attach it.'],
+  leftover: ['沒有送出，但官方輸入區可能留有內容，請檢查。', 'Nothing was sent, but something may remain in the official message box. Please check it.', 'tools'],
+  unconfirmed: ['已執行送出，但無法確認結果。重送前請先檢查對話。', 'Send was pressed, but the result is unknown. Check the chat before sending again.', 'tools'],
+  failed: ['沒有送出，請稍後再試。', 'Nothing was sent. Try again shortly.'],
+  open: ['無法開啟這個對話。', 'This chat could not be opened.', 'official'],
+  panel: ['找不到這個部分，可以改用完整官方頁面。', 'This part was not found. You can use the full official page.', 'official']
+};
+// Problems with message actions. Nothing is ever repeated automatically.
+const ACTION_ERRORS = {
+  messageChanged: ['訊息的位置或內容有變動，因此沒有執行任何動作。請再開啟一次選單。', 'The message moved or changed, so nothing was done. Open its menu again.'],
+  menuMissing: ['讀不到這則訊息的選項。', 'The options for this message could not be read.'],
+  menuChanged: ['Facebook 的選項有變動，因此沒有執行。請再開啟一次選單。', 'Facebook\'s options changed, so nothing was done. Open the menu again.'],
+  dialogChanged: ['確認內容有變動，因此沒有執行。請檢查 Facebook 的提示。', 'The question changed, so nothing was confirmed. Check Facebook\'s message.', 'dialog'],
+  editGone: ['Facebook 已離開編輯狀態，因此沒有儲存。為避免變成新訊息，也沒有送出。', 'Facebook is no longer editing, so nothing was saved. Nothing was sent as a new message either.'],
+  content: ['官方輸入框的內容與你的修改不同，因此沒有儲存。', 'The official message box did not match your changes, so nothing was saved.'],
+  unsure: ['已執行，但無法確認結果。請先檢查對話，不要馬上重複操作。', 'It was done, but the result is unknown. Check the chat before doing it again.'],
+  stopped: ['對話或聊天對象有變動，因此沒有執行任何動作。', 'The chat or recipient changed, so nothing was done.'],
+  failed: ['沒有執行，請稍後再試。', 'Nothing was done. Try again shortly.']
+};
+const HELP = [
+  ['photo', '附件', '按圖片圖示選擇檔案，也可以貼上或拖放。', 'Files', 'Use the picture button, or paste or drop files.'],
+  ['smile', '表情符號', '選擇表情並加入訊息。', 'Emoji', 'Add emoji to your message.'],
+  ['sticker', '貼圖、GIF 與錄音', '直接從輸入列開啟。貼圖和 GIF 選擇後會立即送出。', 'Stickers, GIFs and recording', 'Open them from the message box. Stickers and GIFs are sent as soon as you choose one.'],
+  ['smile', '快捷表情', '輸入框空白時，按右側的表情會立即送出。長按可以放大，放開後送出；移開或按 Esc 則取消。', 'Quick emoji', 'When the message box is empty, the emoji on the right is sent at once. Hold it to make it bigger, then let go to send. Move away or press Esc to cancel.'],
+  ['more', '訊息操作', '將滑鼠移到訊息旁並按「⋯」，可以回應、複製、回覆、編輯或收回。', 'Message actions', 'Point at a message and choose ⋯ to react, copy, reply, edit or unsend.'],
+  ['phone', '通話與設定', '開啟通話按鈕和對話資訊，通話會使用獨立視窗。', 'Calls & settings', 'Open call buttons and chat details. Calls use their own window.'],
+  ['plus', '搜尋與新訊息', '搜尋全部對話、建立新訊息或查看其他資料夾。', 'Search & new', 'Search all chats, start a message or open other folders.'],
+  ['mute', '靜音', '開關聊天頁的聲音，每次啟動預設靜音。通話視窗不受影響。', 'Mute', 'Turn chat sound on or off. Starts muted. Call windows are not affected.'],
+  ['moon', '深色或淺色', '切換外觀並記住選擇。', 'Dark or light', 'Switch the theme. Your choice is remembered.'],
+  ['bolt', '快速開啟', '先顯示上次的對話，同時更新最新內容。可從「更多」關閉。', 'Quick open', 'Shows your last chats first while updating. Turn it off in More.'],
+  ['sunrise', '開機時先準備好', '登入 Windows 後在背景載入並暫停，第一次打開不用等。預設關閉，可從「更多」開啟。', 'Prepare at sign-in', 'After Windows sign-in, chats load and pause in the background so the first open is instant. Off by default; turn it on in More.'],
+  ['tray', '縮到系統匣', '隱藏視窗。30 分鐘內再打開會立即顯示，之後釋放記憶體；可從「更多」調整。', 'Hide to tray', 'Hide the window. It opens instantly within 30 minutes, then memory is freed. Change this in More.'],
+  ['window', '完整官方頁面', '登入時會自動開啟，也可以從「更多」開啟。', 'Full official page', 'Opens for sign-in. You can also open it from More.']
+];
+const NOTES = [
+  ['送出前會核對對話、聊天對象、文字和附件。有一項不符就不會送出，並保留你的內容。', 'Before sending, the app checks the chat, recipient, text and files. If anything differs, it does not send and keeps your content.'],
+  ['執行訊息操作前，會再次核對聊天對象和訊息。收回、移除等操作要等你確認才會執行，收回後無法復原。', 'Before a message action, the app checks the recipient and the message again. Unsending and removing need your confirmation, and unsending cannot be undone.'],
+  ['開啟貼圖、GIF 和錄音前會核對聊天對象，但選擇或送出時是直接操作 Facebook，不會再核對一次。其他嵌入面板不會核對。', 'The recipient is checked before stickers, GIFs or recording open. Choosing or sending then happens in Facebook itself, without another check. Other inline panels are not checked.'],
+  ['快速開啟會把對話清單和最近 12 個對話的部分內容加密，保存在這台電腦。只有目前的 Windows 帳號能解密，偵測到登出或關閉這項功能時會刪除。更新完成前，已收回或限時的訊息可能仍會顯示。', 'Quick open keeps an encrypted copy of your chat list and parts of up to 12 recent chats on this PC. Only this Windows account can decrypt it. It is deleted when sign-out is detected or you turn this off. Until updated, unsent or disappearing messages may still show.'],
+  ['這裡的訊息取自官方網頁，Facebook 改版時可能缺漏或顯示錯誤。重要訊息請再確認。', 'Messages come from the official page. If Facebook changes it, some may be missing or wrong. Check important ones.'],
+  ['這不是 Meta 官方程式。Meta 條款限制未經許可的自動化存取，帳號可能因此受限。', 'This is not a Meta app. Meta\'s terms restrict automated access without permission, so your account could be limited.'],
+  ['按 X 或最小化也會隱藏視窗並暫停網頁，期間不會收訊或通知。預設 30 分鐘後卸載網頁並釋放記憶體，可從「更多」改成立即釋放或一直保留。有通話時會等通話結束，剛送出附件時會預留上傳時間。', 'Closing or minimizing also hides the window and pauses the page, so you get no messages or notifications. By default the page is unloaded and memory freed after 30 minutes. In More you can free it at once or keep it until exit. Calls end and recent files finish uploading first.'],
+  ['草稿和待送附件在隱藏視窗後仍會保留，結束程式就會清除。', 'Drafts and unsent attachments survive hiding the window, but not exiting.']
+];
+// Groups match TEXT.e0 to TEXT.e3.
+const EMOJI = [
+  '😀 😃 😄 😁 😆 😅 😂 🤣 🥲 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😋 😛 😜 🤪 🤨 🧐 🤓 😎 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤯 😳 🥵 🥶 😱 😨 😰 😥 🤗 🤔 🤭 🤫 😶 😐 😬 🙄 😴 🤤 🤢 🤧',
+  '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ✋ 👋 💪 🙏 👏 🙌 👐 🤝 ✍️ 👀 🙋 🙇',
+  '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💖 💗 💘 💝 💯 🔥 ✨ ⭐ 🎉 ✅ ❌ ❓ ❗',
+  '🐶 🐱 🐭 🐰 🐻 🐼 🐷 🐸 🌸 🌻 🌈 ☀️ 🌙 ☁️ ☔ 💧 🍎 🍚 🍜 🍕 🍰 🎂 ☕ 🍺 🎁 🎮 🎵 📷 📌 📎 💡 💰 🏠 🚗 🚲 🚆 ✈️ ⚽ 🏀 🏆'
+];
+
+const $ = id => document.getElementById(id);
+const host = window.chrome.webview;
+const post = message => host.postMessage(message);
+const state = { english: document.documentElement.lang === 'en', dark: document.documentElement.dataset.theme === 'dark', quick: true, warm: 30, boot: false, muted: true, pinned: false, official: false, kind: 'busy', status: ['', ''], memory: null, dataRoot: '' };
+const drafts = new Map(), media = new Map(), threadNodes = new Map(), messageNodes = new Map();
+let snap = null, pending = null, sending = null, sequence = 0, unreadOnly = false, shownKey = null, shownLast = '';
+// Chats already shown, used while a chat or the page is loading. They are for reading only.
+const known = new Map(), savedImages = new Map();
+let savedThreads = [], savedActive = '', latest = null, listAt = 0;
+let press = null, skipClick = false;
+let flow = null, reactions = ['❤️', '😆', '😮', '😢', '😠', '👍'], editHere = null;
+let files = [], panel = null, dismissed = false, viewing = null, dragging = 0;
+let waitingSince = Date.now(), olderAt = 0, moreAt = 0, toastTimer = 0, draftTimer = 0, wantBottom = true, scrolledTo = 0;
+
+const pick = pair => pair[state.english ? 1 : 0];
+const t = key => pick(TEXT[key]);
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#i-' + name);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(use);
+  return svg;
+}
+function setIcon(button, name) {
+  if (button.dataset.shown === name) return;
+  button.dataset.shown = name;
+  const old = button.querySelector('svg, .spinner');
+  const fresh = name === 'spinner' ? el('span', 'spinner') : icon(name);
+  if (old) old.replaceWith(fresh); else button.prepend(fresh);
+}
+function label(id, text, pressed) {
+  const button = $(id);
+  button.title = text;
+  button.setAttribute('aria-label', text);
+  if (pressed !== undefined) button.setAttribute('aria-pressed', String(pressed));
+}
+
+// Everything shown comes from a web page, so only text nodes and allow-listed images are ever created.
+function imageSource(picture) {
+  if (!picture) return '';
+  if (picture.ref) return media.get(picture.ref) || savedImages.get(picture.ref) || '';
+  try {
+    const url = new URL(picture.src);
+    return url.protocol === 'https:' && /(^|\.)(fbcdn\.net|facebook\.com|fbsbx\.com)$/.test(url.hostname) ? url.href : '';
+  } catch (e) { return ''; }
+}
+function avatar(name, pictures) {
+  const sources = (pictures || []).map(imageSource).filter(Boolean).slice(0, 2);
+  const box = el('span', 'avatar' + (sources.length > 1 ? ' pair' : ''));
+  const letter = () => {
+    const node = el('span', 'letter', (Array.from(String(name).trim())[0] || '?').toUpperCase());
+    let hash = 0;
+    for (const c of String(name)) hash = (hash * 31 + c.codePointAt(0)) % 360;
+    node.style.setProperty('--hue', hash);
+    return node;
+  };
+  if (!sources.length) box.append(letter());
+  for (const source of sources) {
+    const img = el('img');
+    img.alt = '';
+    img.draggable = false;
+    img.onerror = () => { box.className = 'avatar'; box.replaceChildren(letter()); };
+    img.src = source;
+    box.append(img);
+  }
+  return box;
+}
+function linked(parent, text) {
+  const pattern = /https?:\/\/[^\s<>"'，。！？、；）】」』]+/g;
+  let from = 0, match;
+  while ((match = pattern.exec(text))) {
+    parent.append(text.slice(from, match.index));
+    const url = match[0], link = el('a', '', url);
+    link.href = '#';
+    link.title = url;
+    link.onclick = event => { event.preventDefault(); post({ cmd: 'link', url }); };
+    parent.append(link);
+    from = match.index + url.length;
+  }
+  parent.append(text.slice(from));
+}
+
+// ---------- rail, status, menu ----------
+function setOfficial(value) { closeMenu(); post({ cmd: 'official', value }); }
+function renderChrome() {
+  document.documentElement.dataset.theme = state.dark ? 'dark' : 'light';
+  document.documentElement.lang = state.english ? 'en' : 'zh-Hant';
+  document.querySelectorAll('[data-t]').forEach(node => { node.textContent = t(node.dataset.t); });
+  document.querySelectorAll('[data-icon]').forEach(node => setIcon(node, node.dataset.icon));
+  label('tab-chat', t('chats'), !state.official);
+  label('tab-official', t('official'), state.official);
+  $('tab-official').hidden = !state.official;
+  setIcon($('mute'), state.muted ? 'mute' : 'sound');
+  label('mute', t(state.muted ? 'muteOn' : 'muteOff'), state.muted);
+  setIcon($('theme'), state.dark ? 'sun' : 'moon');
+  label('theme', t(state.dark ? 'toLight' : 'toDark'));
+  label('pin', t(state.pinned ? 'pinOn' : 'pinOff'), state.pinned);
+  $('language').textContent = state.english ? '中' : 'EN';
+  for (const id of ['language', 'hide', 'more', 'back', 'attach', 'voice', 'sticker', 'gif', 'emoji', 'send']) label(id, t(id));
+  label('reply-cancel', t('cancelReply'));
+  label('chat-tools', t('header'));
+  label('all-chats', t('listTitle'));
+  label('frame-close', t('close'));
+  label('viewer-close', t('close'));
+  $('search').placeholder = t('search');
+  $('search').setAttribute('aria-label', t('search'));
+  $('f-all').setAttribute('aria-pressed', String(!unreadOnly));
+  $('f-unread').setAttribute('aria-pressed', String(unreadOnly));
+  $('state').className = 'state ' + state.kind;
+  $('status').textContent = pick(state.status);
+  $('status').title = pick(state.status);
+  const memory = state.memory;
+  $('memory').textContent = memory ? Math.round(memory[0]) + ' MB' : '';
+  $('memory').title = memory ? t('memoryTip').replace('{0}', Math.round(memory[0])).replace('{1}', Math.round(memory[1])).replace('{2}', memory[2]) : '';
+}
+function overlay(open) { if (state.official) post({ cmd: 'overlay', value: open }); }
+function closeMenu() {
+  if ($('menu').hidden) return;
+  $('menu').hidden = true;
+  $('more').setAttribute('aria-expanded', 'false');
+  if (!$('dialog').open) overlay(false);
+}
+function openMenu() {
+  const items = [['chat', 'home'], ['refresh', 'reload'], ['plug', 'reconnect'], ['window', 'official'], ['bolt', 'quick'], ['clock', 'warm'], ['sunrise', 'boot'], null, ['help', 'help'], ['pulse', 'diagnose'], null, ['power', 'exit']]
+    .filter(item => !item || item[1] !== 'official' || !state.official);
+  $('menu').replaceChildren(...items.map(item => {
+    if (!item) return el('hr');
+    const name = item[1] === 'quick' ? (state.quick ? 'quickOn' : 'quickOff') : item[1] === 'warm' ? (state.warm < 0 ? 'warmAlways' : state.warm > 0 ? 'warmSome' : 'warmOff') : item[1] === 'boot' ? (state.boot ? 'bootOn' : 'bootOff') : item[1];
+    const button = el('button', '', t(name));
+    button.setAttribute('role', 'menuitem');
+    button.prepend(icon(item[0]));
+    button.onclick = () => {
+      if (item[1] === 'help') { showHelp(); closeMenu(); return; }
+      closeMenu();
+      if (item[1] === 'official') setOfficial(true); else post({ cmd: item[1] });
+    };
+    return button;
+  }));
+  $('menu').hidden = false;
+  $('more').setAttribute('aria-expanded', 'true');
+  overlay(true);
+  $('menu').querySelector('button').focus();
+}
+function showDialog(title, nodes, buttons) {
+  $('dialog-title').textContent = title;
+  $('dialog-body').replaceChildren(...nodes);
+  const close = el('button', 'solid', t('close'));
+  close.onclick = () => $('dialog').close();
+  $('dialog-foot').replaceChildren(...buttons, close);
+  if (!$('dialog').open) $('dialog').showModal();
+  close.focus();
+  $('dialog-body').scrollTop = 0;
+  overlay(true);
+}
+function showHelp() {
+  const keys = el('div', 'keys'), notes = el('ul', 'notes');
+  for (const item of HELP) {
+    const row = el('div'), mark = el('i'), words = el('p');
+    mark.append(item[0] === 'EN' ? 'EN' : icon(item[0]));
+    words.append(el('b', '', item[state.english ? 3 : 1]), el('span', '', item[state.english ? 4 : 2]));
+    row.append(mark, words);
+    keys.append(row);
+  }
+  for (const note of NOTES) notes.append(el('li', '', pick(note)));
+  showDialog(t('help'), [el('h3', '', t('controls')), keys, el('h3', '', t('notesTitle')), notes, el('h3', '', t('dataTitle')), el('div', 'path', state.dataRoot)], []);
+}
+function showDiagnostics(text) {
+  if (!text) { toast(t('diagFail')); return; }
+  const copy = el('button', 'ghost', t('copy'));
+  copy.onclick = () => { post({ cmd: 'copy', text }); copy.textContent = t('copied'); };
+  showDialog(t('diagnose'), [el('p', '', t('diagText')), el('pre', '', text)], [copy]);
+}
+function toast(text, action, run) {
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren(el('span', '', text));
+  if (action) {
+    const button = el('button', 'ghost', t(run ? action : action === 'official' ? 'goOfficial' : 'showIt'));
+    button.onclick = () => {
+      $('toast').hidden = true;
+      if (run) run(); else if (action === 'official') setOfficial(true); else openPanel(action, action === 'tools' ? $('write') : document.body);
+    };
+    $('toast').append(button);
+  }
+  $('toast').style.paddingRight = action ? '' : '18px';
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, action ? 12000 : 4500);
+}
+const actionProblem = code => {
+  const error = ACTION_ERRORS[code] || (code === 'failed' ? ACTION_ERRORS.failed : ACTION_ERRORS.stopped);
+  toast(pick(error), error[2]);
+};
+const problem = code => { const error = ERRORS[code] || ERRORS.failed; toast(pick(error), error[2]); };
+
+// ---------- inline parts of the official page ----------
+function deviceBox(box) {
+  const k = devicePixelRatio;
+  return { x: Math.round(box.left * k), y: Math.round(box.top * k), width: Math.round(box.width * k), height: Math.round(box.height * k) };
+}
+function beginPanel(next) {
+  closeMenu(); closeEmoji(); saveDraft();
+  if ($('dialog').open) $('dialog').close();
+  if ($('viewer').open) $('viewer').close();
+  $('toast').hidden = true;
+  panel = Object.assign({ from: snap ? snap.active : '' }, next);
+  $('scrim').classList.toggle('clear', panel.kind === 'picker' || panel.kind === 'voice');
+  $('scrim').hidden = false;
+  $('frame').hidden = true;
+}
+function openPanel(kind, anchor, id) {
+  if (state.official || sending || flow) return;
+  if (kind !== 'dialog' && kind !== 'list' && !isLive() || kind === 'list' && (!snap || snap.cached)) { toast(t('connecting')); return; }
+  beginPanel({ kind, box: () => anchor.getBoundingClientRect() });
+  post(Object.assign({ cmd: 'panel', kind, id: id || '' }, deviceBox(panel.box())));
+  renderComposer();
+}
+// Stickers, GIFs and recording open from our own buttons and appear right at the message box.
+function openTool(tool) {
+  const thread = snap && threadOf(snap.active);
+  if (state.official || sending || panel || flow || editHere) return;
+  if (!isLive() || !thread || shownKey !== thread.key) { toast(t('connecting')); return; }
+  if (!snap.verified) { problem('recipient'); return; }
+  beginPanel({
+    kind: tool === 'voice' ? 'voice' : 'picker', tool,
+    box: () => {
+      const write = $('write').getBoundingClientRect(), left = tool === 'voice' ? write.left : $(tool).getBoundingClientRect().left;
+      return { left, top: write.top, width: write.width, height: write.height };
+    }
+  });
+  post(Object.assign({ cmd: 'tool', tool, key: thread.key, name: thread.name }, deviceBox(panel.box())));
+  renderChat();
+}
+function openMessage(item, row) {
+  const box = () => {
+    const r = row.getBoundingClientRect(), area = $('messages').getBoundingClientRect();
+    return { left: area.left, top: r.top, width: area.width, height: r.height };
+  };
+  openPanel('message', { getBoundingClientRect: box }, item.id);
+}
+function closePanel(keep) {
+  if (!panel) return;
+  if (panel.kind === 'dialog') dismissed = true;
+  post({ cmd: 'closePanel', keep: keep === true });
+}
+function showFrame(message) {
+  if (!message.kind) {
+    const was = panel;
+    if (was && was.kind !== message.closed) return;      // A newer panel has already been asked for.
+    panel = null;
+    $('scrim').hidden = $('frame').hidden = true;
+    renderChat();
+    if (message.code && ERRORS[message.code] && message.code !== 'failed') problem(message.code);
+    // The button was not found, so show Facebook's whole message box instead.
+    else if (message.failed && was && was.tool) openPanel('tools', $('write'));
+    else if (message.failed && message.closed !== 'dialog') problem('panel');
+    if (!state.official && !panel) $('input').focus();
+    return;
+  }
+  if (!panel || panel.kind !== message.kind) return;
+  const k = devicePixelRatio, [x, y, width, height] = message.box.map(n => n / k), frame = $('frame');
+  const bare = message.kind === 'picker' || message.kind === 'voice', below = message.kind === 'tools', edge = bare ? 4 : 8;
+  Object.assign(frame.style, {
+    left: x - edge + 'px', top: y - (bare || below ? edge : 42) + 'px',
+    width: width + edge * 2 + 'px', height: height + (bare ? edge * 2 : 50) + 'px'
+  });
+  $('frame-title').textContent = bare ? '' : t(panel.kind === 'list' ? 'listTitle' : panel.kind);
+  $('frame-hint').textContent = panel.kind === 'message' ? t('messageHint') : below || panel.kind === 'chat' ? t('toolsHint') : '';
+  frame.classList.toggle('below', below);
+  frame.classList.toggle('bare', bare);
+  frame.hidden = false;
+}
+
+// ---------- viewer ----------
+function view(item) {
+  viewing = item;
+  const body = $('viewer-body');
+  if (item.kind === 'video') {
+    const video = el('video');
+    video.controls = video.autoplay = true;
+    video.src = item.src;
+    body.replaceChildren(video);
+  } else {
+    const img = el('img');
+    img.alt = t('image');
+    img.src = media.get('full:' + item.id) || imageSource(item.picture);
+    body.replaceChildren(img);
+    if (item.picture.ref && isLive()) post({ cmd: 'full', id: item.id });
+  }
+  $('viewer-save').hidden = item.kind === 'video';
+  if (!$('viewer').open) $('viewer').showModal();
+}
+function viewNext(step) {
+  const list = snap ? snap.messages.filter(item => item.kind === 'image' && imageSource(item.picture)) : [];
+  const index = viewing ? list.findIndex(item => item.id === viewing.id) : -1;
+  if (index >= 0 && list[index + step]) view(list[index + step]);
+}
+
+// ---------- conversations ----------
+const isLive = () => !!snap && !snap.cached && !pending && !snap.loading && snap.page === 'messages';
+const activeKey = () => pending ? pending.key : snap ? snap.active : '';
+const threadOf = key => snap ? snap.threads.find(item => item.key === key) : undefined;
+function openThread(key) {
+  document.body.classList.add('reading');
+  if (key !== activeKey()) {
+    saveDraft();
+    pending = snap && key === snap.active ? null : { key, from: snap ? snap.active : '' };
+    post({ cmd: 'open', key });
+    const mine = pending;
+    if (mine) setTimeout(() => {
+      if (pending !== mine) return;
+      pending = null;
+      problem('open');
+      render();
+    }, snap && snap.cached ? 40000 : 12000);
+  }
+  render();
+  $('input').focus();
+}
+function renderThreads() {
+  const threads = snap ? snap.threads : [], unread = threads.filter(item => item.unread).length;
+  $('badge').hidden = !unread;
+  $('badge').textContent = unread > 99 ? '99+' : unread;
+  const list = $('threads');
+  if (!threads.length) {
+    threadNodes.clear();
+    if (state.kind === 'busy' && (!snap || snap.page === 'loading')) {
+      if (!list.querySelector('.skeleton')) list.replaceChildren(...Array.from({ length: 7 }, () => {
+        const row = el('li', 'skeleton'), lines = el('div');
+        lines.append(el('i'), el('i'));
+        row.append(el('i'), lines);
+        return row;
+      }));
+    } else list.replaceChildren();
+    return;
+  }
+  const query = $('search').value.trim().toLocaleLowerCase(), current = activeKey();
+  const shown = threads.filter(item => (!unreadOnly || item.unread) && (!query || (item.name + '\n' + item.snippet).toLocaleLowerCase().includes(query)));
+  const nodes = shown.map(item => {
+    const signature = JSON.stringify([item, (item.pictures || []).map(imageSource).map(source => source.length)]);
+    let saved = threadNodes.get(item.key);
+    if (!saved || saved.signature !== signature) {
+      const button = saved ? saved.button : el('button', 'thread');
+      const words = el('span'), top = el('span', 'top'), bottom = el('span', 'bottom');
+      top.append(el('span', 'name', item.name));
+      if (item.time) top.append(el('time', '', item.time));
+      bottom.append(el('span', 'snippet', item.snippet || ' '));
+      if (item.unread) {
+        const dot = el('span', 'dot');
+        dot.setAttribute('role', 'img');
+        dot.setAttribute('aria-label', t('unread'));
+        bottom.append(dot);
+      }
+      words.style.minWidth = 0;
+      words.append(top, bottom);
+      button.replaceChildren(avatar(item.name, item.pictures), words);
+      button.classList.toggle('unread', !!item.unread);
+      button.onclick = () => openThread(item.key);
+      saved = { signature, button, node: saved ? saved.node : el('li') };
+      if (!saved.node.firstChild) saved.node.append(button);
+      threadNodes.set(item.key, saved);
+    }
+    saved.button.setAttribute('aria-current', String(item.key === current));
+    return saved.node;
+  });
+  const focus = document.activeElement, top = list.scrollTop;
+  if (!nodes.length) {
+    const empty = el('li', 'none', t(query ? 'noMatch' : 'noUnread'));
+    if (query) {
+      const more = el('button', 'ghost', t('listTitle'));
+      more.onclick = () => openPanel('list', document.querySelector('.list'));
+      empty.append(el('br'), more);
+    }
+    list.replaceChildren(empty);
+  }
+  else if (nodes.length !== list.children.length || nodes.some((node, index) => list.children[index] !== node)) {
+    list.replaceChildren(...nodes);
+    list.scrollTop = top;
+    if (focus && focus.classList.contains('thread') && focus.isConnected) focus.focus({ preventScroll: true });
+  }
+}
+
+// ---------- messages ----------
+function safeMedia(item) { return imageSource({ src: item.src || '' }); }
+function chip(item, open) {
+  const button = el('button', 'bubble chip'), words = el('span', '', item.kind === 'link' || item.kind === 'file' ? item.text || t('file') : item.kind === 'other' && item.text ? item.text : t(item.kind === 'sticker' ? 'aSticker' : item.kind));
+  const plays = item.kind === 'video' && safeMedia(item);
+  let detail = t(plays ? 'play' : item.kind === 'file' ? 'download' : 'inOfficial');
+  if (item.kind === 'link') { try { detail = new URL(item.url).hostname; } catch (e) { detail = ''; } }
+  words.append(el('small', '', detail));
+  button.append(icon(item.kind === 'link' ? 'link' : item.kind === 'file' ? 'file' : item.kind === 'video' ? 'play' : 'chat'), words);
+  button.title = item.kind === 'link' ? item.url : detail;
+  button.onclick = () => {
+    if (item.kind === 'link') post({ cmd: 'link', url: item.url });
+    else if (item.kind === 'file') { if (isLive()) post({ cmd: 'download', id: item.id }); else toast(t('connecting')); }
+    else if (plays) view(item);
+    else open();
+  };
+  return button;
+}
+function quoted(text) {
+  const box = el('div', 'quoted');
+  box.append(el('span', '', text));
+  return box;
+}
+// A sticker as Facebook shows it. A sheet of frames shows one frame, and plays only if the page was seen playing it.
+function sticker(item, source, open) {
+  const count = (value, most) => Number.isInteger(value) && value > 0 ? Math.min(value, most) : 1;
+  const size = value => Number.isFinite(value) ? Math.max(48, Math.min(240, Math.round(value))) : 120;
+  const cols = count(item.cols, 12), rows = count(item.rows, 12), cells = cols * rows, frames = Math.min(count(item.frames, 144), cells);
+  const box = el('div', 'sticker' + (cells === 1 ? ' single' : '')), img = el('img');
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', t('aSticker'));
+  box.style.width = size(item.width) + 'px';
+  box.style.height = size(item.height) + 'px';
+  img.alt = '';
+  img.draggable = false;
+  if (cells > 1) {
+    const at = index => 'translate(' + -(index % cols) * 100 / cols + '%, ' + -Math.floor(index / cols) * 100 / rows + '%)';
+    img.style.width = cols * 100 + '%';
+    img.style.height = rows * 100 + '%';
+    img.style.transform = at(Number.isInteger(item.frame) && item.frame >= 0 && item.frame < cells ? item.frame : 0);
+    if (frames > 1 && Number.isInteger(item.interval) && item.interval >= 20 && item.interval <= 2000 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      img.animate(Array.from({ length: frames + 1 }, (x, i) => ({ transform: at(i % frames), offset: i / frames, easing: 'step-end' })), { duration: frames * item.interval, iterations: Infinity });
+  }
+  img.onerror = () => box.replaceWith(chip(item, open));
+  img.src = source;
+  box.append(img);
+  return box;
+}
+function messageContent(item, open) {
+  if (item.kind === 'text' || item.kind === 'quote') {
+    const big = item.kind === 'text' && item.text.length <= 24 && /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\s)+$/u.test(item.text) && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(item.text);
+    if (item.kind === 'quote') return quoted(item.text);
+    const bubble = el('div', 'bubble' + (big ? ' big' : '') + (item.removed === true ? ' removed' : ''));
+    if (big && Number.isFinite(item.size)) bubble.style.fontSize = Math.max(32, Math.min(160, item.size)) + 'px';
+    linked(bubble, item.text);
+    return bubble;
+  }
+  const source = item.kind === 'image' || item.kind === 'sticker' ? imageSource(item.picture) : '';
+  if (item.kind === 'audio' && safeMedia(item)) {
+    const audio = el('audio');
+    audio.controls = true;
+    audio.preload = 'none';
+    audio.src = safeMedia(item);
+    return audio;
+  }
+  if (!source) return chip(item, open);
+  if (item.kind === 'sticker') return sticker(item, source, open);
+  const button = el('button', 'picture-button'), img = el('img', 'picture');
+  button.setAttribute('aria-label', t('image'));
+  button.onclick = () => view(item);
+  img.alt = t('image');
+  img.onload = () => {
+    button.style.width = Math.max(1, Math.round(img.naturalWidth * Math.min(1, 360 / img.naturalWidth, 360 / img.naturalHeight))) + 'px';
+    if (wantBottom) toBottom();
+  };
+  img.onerror = () => button.replaceWith(chip(item, open));
+  img.src = source;
+  button.append(img);
+  return button;
+}
+const plain = item => item.kind === 'date' || item.kind === 'note' || item.kind === 'receipt' || item.side === 'center';
+function buildMessage(item, first, last, group) {
+  if (plain(item)) return el('div', item.kind === 'receipt' ? 'receipt' : 'note', item.text);
+  const row = el('div', 'msg ' + (item.side === 'out' ? 'out' : 'in') + (first ? ' first' : '') + (last ? ' last' : '') + (item.quote ? ' answer' : '') + (item.reaction ? ' reacted' : '')), body = el('div', 'body');
+  if (item.side !== 'out') {
+    const thread = threadOf(shownKey) || {}, name = item.sender || (group ? '' : thread.name || '');
+    if (last) row.append(avatar(name || '?', item.avatar ? [item.avatar] : group ? [] : thread.pictures));
+    if (first && group && item.sender) body.append(el('div', 'sender', item.sender));
+  }
+  if (item.quote || item.caption) {
+    const replied = el('div', 'replied', item.caption || t('replied'));
+    replied.prepend(icon('reply'));
+    body.append(replied);
+  }
+  if (item.edited) body.append(el('div', 'replied', t('edited')));
+  if (item.quote) body.append(quoted(item.quote));
+  const line = el('div', 'line'), stack = el('div', 'stack'), acts = el('div', 'acts'), open = () => openMessage(item, row);
+  const act = (name, text, run) => {
+    const button = el('button');
+    button.title = text;
+    button.setAttribute('aria-label', text);
+    button.append(icon(name));
+    button.onclick = run;
+    acts.append(button);
+  };
+  if (item.text) act('copy', t('copy'), () => { post({ cmd: 'copy', text: item.text }); toast(t('copied')); });
+  act('more', t('actions'), event => openActions(item, row, event.currentTarget));
+  if (item.time) acts.append(el('time', '', item.time));
+  stack.append(messageContent(item, open));
+  if (item.reaction) stack.append(el('span', 'reaction', item.reaction));
+  line.append(stack, acts);
+  body.append(line);
+  row.append(body);
+  return row;
+}
+function atBottom() { const box = $('messages'); return box.scrollHeight - box.scrollTop - box.clientHeight < 60; }
+function toBottom() { const box = $('messages'); box.scrollTop = box.scrollHeight; scrolledTo = box.scrollTop; $('jump').hidden = true; wantBottom = true; }
+function messagesFor(key, loading) {
+  if (!loading && !snap.cached) return snap.messages;
+  const chat = known.get(key);
+  return chat ? chat.messages : null;
+}
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let fadeIn = false;
+function renderMessages(key, loading) {
+  const box = $('messages'), list = messagesFor(key, loading), changed = key !== shownKey;
+  if (changed) { messageNodes.clear(); shownKey = key; shownLast = ''; wantBottom = true; olderAt = 0; fadeIn = true; }
+  if (!list) {
+    const wait = el('div', 'note', t('checking'));
+    box.replaceChildren(wait);
+    shownLast = '';
+    wantBottom = true;
+    return;
+  }
+  const stick = wantBottom || atBottom(), fromBottom = box.scrollHeight - box.scrollTop;
+  let anchor = null, anchorTop = 0;
+  if (!stick) for (const [id, saved] of messageNodes) {
+    const r = saved.node.getBoundingClientRect();
+    if (saved.node.isConnected && r.bottom > box.getBoundingClientRect().top) { anchor = id; anchorTop = r.top; break; }
+  }
+  const group = new Set(list.filter(item => item.side === 'in' && item.sender).map(item => item.sender)).size > 1;
+  const same = (a, b) => a && b && !plain(a) && !plain(b) && !b.quote && !b.caption && a.side === b.side && (a.side === 'out' || a.sender === b.sender);
+  const next = new Map(), nodes = [];
+  // Messages after the last one already shown are new. Only those, and only a few, rise in.
+  let seen = -1;
+  list.forEach((item, index) => { if (messageNodes.has(item.id)) seen = index; });
+  list.forEach((item, index) => {
+    const first = !same(list[index - 1], item), last = !same(item, list[index + 1]);
+    const signature = JSON.stringify([item, first, last, group, state.english, imageSource(item.picture).length, imageSource(item.avatar).length]);
+    const saved = messageNodes.get(item.id);
+    const node = saved && saved.signature === signature ? saved.node : buildMessage(item, first, last, group);
+    if (!saved && seen >= 0 && index > seen && index >= list.length - 3 && !calm())
+      node.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .7, .3, 1)' });
+    next.set(item.id, { signature, node });
+    nodes.push(node);
+  });
+  messageNodes.clear();
+  next.forEach((value, id) => messageNodes.set(id, value));
+  if (nodes.length && isLive()) {
+    const older = el('button', 'ghost older', t('older'));
+    older.onclick = () => loadOlder(true);
+    nodes.unshift(older);
+  } else if (!nodes.length) nodes.push(el('div', 'note', t('empty')));
+  box.replaceChildren(...nodes);
+  if (fadeIn && list.length) {
+    fadeIn = false;
+    if (!calm()) box.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  }
+  const end = list[list.length - 1], tail = end ? [end.kind, end.side, end.text].join('|') : '';
+  if (stick) toBottom();
+  else {
+    const kept = anchor && messageNodes.get(anchor);
+    if (kept) box.scrollTop += kept.node.getBoundingClientRect().top - anchorTop;
+    else box.scrollTop = box.scrollHeight - fromBottom;
+    scrolledTo = box.scrollTop;
+    if (shownLast && tail !== shownLast) $('jump').hidden = false;
+  }
+  shownLast = tail;
+}
+function loadOlder(force) {
+  if (!isLive() || !snap.messages.length || Date.now() - olderAt < (force ? 500 : 2000)) return;
+  olderAt = Date.now();
+  wantBottom = false;
+  post({ cmd: 'older', key: snap.active });
+}
+
+// ---------- chat panel ----------
+function blank(mark, title, text, buttons) {
+  const row = el('div', 'row'), badge = el('div', 'mark');
+  badge.append(mark === 'spinner' ? el('span', 'spinner') : icon(mark));
+  for (const [name, action, main] of buttons) {
+    const button = el('button', main ? 'solid' : 'ghost', t(name));
+    button.onclick = action;
+    row.append(button);
+  }
+  $('blank').replaceChildren(badge, el('h2', '', title), el('p', '', text), row);
+}
+const canSend = () => !!snap && !pending && !panel && !flow && !snap.cached && snap.page === 'messages' && snap.verified && !snap.attention && !snap.staged && !state.official;
+const quickEmoji = () => snap && typeof snap.quick === 'string' && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(snap.quick) ? snap.quick : '👍';
+const filesOf = key => files.filter(item => item.key === key);
+function renderComposer() {
+  const allowed = canSend(), text = $('input').value;
+  // Keep the box editable while a chat loads so typing and IME composition are never cut off.
+  $('input').readOnly = !!sending;
+  $('input').placeholder = t(snap && snap.cached ? 'savedPlaceholder' : allowed || pending || panel || flow || (snap && snap.loading) ? 'placeholder' : 'blocked');
+  $('input').setAttribute('aria-label', t('placeholder'));
+  $('send').disabled = !allowed || !!sending || (!text.trim() && !filesOf(shownKey).length);
+  const empty = !text.trim() && !filesOf(shownKey).length, reply = !editHere && snap && !pending && Array.isArray(snap.reply) ? snap.reply : null;
+  $('attach').disabled = !!sending || !!editHere || (!!press && press.big);
+  $('emoji').disabled = !!sending || (!!press && press.big);
+  const held = !!press && press.big;
+  for (const id of ['voice', 'sticker', 'gif']) $(id).disabled = !(allowed || panel || flow) || !!sending || !!editHere || held;
+  $('write').classList.toggle('typing', !empty);
+  $('send').hidden = empty && !sending && !editHere;
+  // Changing the button while it is pressed would lose the press.
+  if (!press) {
+    $('like').disabled = !(allowed || panel || flow) || !!sending;
+    $('like').hidden = !empty || !!sending || !!editHere;
+    $('like').textContent = quickEmoji();
+    label('like', t(snap && snap.grow ? 'likeHold' : 'like').replace('{0}', quickEmoji()));
+  }
+  $('like').classList.toggle('held', held && !press.ended);
+  if (held) {
+    $('input').readOnly = true;
+    $('input').placeholder = t('holdHint');
+  }
+  $('replying').hidden = !reply && !editHere;
+  $('reply-title').textContent = editHere ? t('editTitle') : reply && reply[0] ? reply[0] : t('replyTitle');
+  $('reply-text').textContent = editHere ? editHere.text : reply && reply[1] ? reply[1] : '';
+  $('replying').querySelector('use').setAttribute('href', editHere ? '#i-edit' : '#i-reply');
+  label('reply-cancel', t(editHere ? 'cancelEdit' : 'cancelReply'));
+  $('waiting').hidden = !snap || !snap.staged || !!sending || !!panel || !!pending;
+  renderFiles();
+  setIcon($('send'), sending ? 'spinner' : 'send');
+}
+function renderFiles() {
+  const list = filesOf(shownKey), signature = JSON.stringify([list.map(item => item.id), !!sending, state.english]);
+  $('files').hidden = !list.length;
+  if ($('files').dataset.value === signature) return;
+  $('files').dataset.value = signature;
+  $('files').replaceChildren(...list.map(item => {
+    const box = el('div', 'file'), words = el('div'), remove = el('button');
+    let thumb = el('span', 'thumb');
+    if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(item.preview)) { thumb = el('img', 'thumb'); thumb.alt = ''; thumb.src = item.preview; }
+    else thumb.append(icon('file'));
+    words.append(el('b', '', item.name), el('small', '', item.size < 1048576 ? Math.max(1, Math.round(item.size / 1024)) + ' KB' : (item.size / 1048576).toFixed(1) + ' MB'));
+    words.title = item.name;
+    remove.title = t('detach');
+    remove.setAttribute('aria-label', t('detach') + ' ' + item.name);
+    remove.disabled = !!sending;
+    remove.append(icon('close'));
+    remove.onclick = () => post({ cmd: 'detach', id: item.id });
+    box.append(thumb, words, remove);
+    return box;
+  }));
+  if (wantBottom) toBottom();
+}
+function renderChat() {
+  const go = ['goOfficial', () => setOfficial(true), true], reload = ['reload', () => post({ cmd: 'reload' }), false];
+  const key = activeKey(), page = snap ? snap.page : 'loading', open = !!key && page === 'messages';
+  $('conversation').hidden = !open;
+  $('blank').hidden = open;
+  if (!open) {
+    saveDraft();
+    shownKey = null;
+    closeEmoji();
+    messageNodes.clear();
+    $('messages').replaceChildren();
+    $('chat-avatar').replaceChildren();
+    $('chat-avatar').dataset.value = $('chat-name').textContent = '';
+    if (page === 'login') blank('shield', t('loginTitle'), t('loginText'), [go]);
+    else if (state.kind === 'error') blank('alert', t('errorTitle'), pick(state.status), [['reload', () => post({ cmd: 'reload' }), true], ['goOfficial', () => setOfficial(true), false]]);
+    else if (page === 'other') blank('window', t('otherTitle'), t('otherText'), [go, ['home', () => post({ cmd: 'home' }), false]]);
+    else if (page === 'messages') blank('chat', t('pickTitle'), t('pickText'), []);
+    else if (Date.now() - waitingSince > 20000) blank('alert', t('slowTitle'), t('slowText'), [go, reload, ['diagnose', () => post({ cmd: 'diagnose' }), false]]);
+    else blank('spinner', t('loadTitle'), t('loadText'), []);
+    return;
+  }
+  const thread = threadOf(key), name = thread ? thread.name : snap.name || '…', loading = !!pending || snap.loading;
+  if (shownKey !== key) {
+    $('input').value = drafts.get(key) || '';
+    resizeInput();
+  }
+  $('chat-name').textContent = name;
+  const picture = JSON.stringify([name, thread && thread.pictures]);
+  if ($('chat-avatar').dataset.value !== picture) {
+    $('chat-avatar').dataset.value = picture;
+    $('chat-avatar').replaceChildren(avatar(name, thread && thread.pictures));
+  }
+  const status = snap.cached ? (state.kind === 'error' ? 'savedError' : Date.now() - waitingSince > 20000 ? 'savedSlow' : 'saved')
+    : panel && panel.kind === 'voice' ? 'recordingNow' : loading ? 'checking' : snap.verified ? 'verified' : 'unverified';
+  $('check').className = 'check ' + (status === 'verified' ? 'ok' : status === 'unverified' || status === 'savedError' ? 'warn' : '');
+  $('check').replaceChildren(icon(status === 'recordingNow' ? 'mic' : status === 'unverified' || status === 'savedError' ? 'alert' : snap.cached ? 'refresh' : 'shield'), el('span', '', t(status)));
+  // Once the recipient is confirmed, show when they were active. The shield stays next to it.
+  const active = status === 'verified' ? presenceText(snap.presence) : '', now = !!active && snap.presence.now === true;
+  if (active) {
+    const safe = el('span', 'safe');
+    safe.title = t('verified');
+    safe.setAttribute('role', 'img');
+    safe.setAttribute('aria-label', t('verified'));
+    safe.append(icon('shield'));
+    $('check').className = 'check' + (now ? ' now' : '');
+    $('check').replaceChildren(el('span', 'dot'), el('span', '', active), safe);
+  }
+  $('chat-avatar').classList.toggle('online', now);
+  $('attention').hidden = !snap.attention || !!flow;
+  renderMessages(key, loading);
+  syncEdit();
+  renderComposer();
+}
+function presenceText(presence) {
+  if (!presence || typeof presence !== 'object') return '';
+  if (presence.now === true) return t('activeNow');
+  if (Number.isInteger(presence.amount) && 'mhd'.includes(presence.unit) && presence.unit) return t('active' + presence.unit.toUpperCase()).replace('{0}', presence.amount);
+  return typeof presence.text === 'string' ? presence.text.slice(0, 40) : '';
+}
+function savedView(key) {
+  const chat = known.get(key);
+  return { type: 'snapshot', page: 'messages', active: chat ? key : '', name: chat ? chat.name : '', verified: false, loading: false,
+    attention: false, staged: false, threads: savedThreads, messages: chat ? chat.messages : [], cached: true };
+}
+function loadSaved(data) {
+  for (const [id, image] of Object.entries(data.images || {}))
+    if (/^c:[0-9a-f]{64}$/.test(id) && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(image)) savedImages.set(id, image);
+  for (const chat of data.chats || [])
+    if (Array.isArray(chat.messages) && !known.has(chat.key)) known.set(chat.key, { name: String(chat.name), messages: chat.messages });
+  savedThreads = Array.isArray(data.threads) ? data.threads : [];
+  savedActive = data.active;
+  if (!savedThreads.length || (snap && snap.page !== 'loading')) return;
+  snap = savedView(savedActive);
+  listAt = 0;
+  waitingSince = Date.now();
+  render();
+  requestAnimationFrame(() => requestAnimationFrame(() => post({ cmd: 'shown' })));
+}
+// Keeps the saved copy on screen until the page has the same thing ready, so nothing flashes or goes blank.
+function accept(data) {
+  latest = data;
+  if (snap && snap.cached) {
+    if (data.page === 'loading') return false;
+    if (data.page === 'messages') {
+      const key = data.active || snap.active;
+      if (!listAt) listAt = Date.now();
+      if ((!data.active || data.loading || !data.messages.length) && known.has(key) && Date.now() - listAt < 8000) {
+        snap = Object.assign(savedView(key), { threads: data.threads, attention: data.attention });
+        return true;
+      }
+    }
+  }
+  snap = data;
+  if (data.page === 'messages' && data.active && data.verified && !data.loading && data.messages.length) {
+    known.delete(data.active);
+    known.set(data.active, { name: data.name, messages: data.messages });
+    if (known.size > 20) known.delete(known.keys().next().value);
+  }
+  return true;
+}
+function forget() {
+  known.clear(); savedImages.clear();
+  savedThreads = []; savedActive = '';
+}
+setInterval(() => { if (snap && snap.cached && (latest ? accept(latest) : true)) render(); }, 2000);
+function render() { renderChrome(); renderThreads(); renderChat(); }
+
+// ---------- composing ----------
+function resizeInput() {
+  const input = $('input');
+  input.style.height = 'auto';
+  if (input.scrollHeight) input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+}
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = 0;
+  if (!shownKey || editHere) return;      // What is being edited is not a draft.
+  const text = $('input').value;
+  if ((drafts.get(shownKey) || '') === text) return;
+  if (text) drafts.set(shownKey, text); else drafts.delete(shownKey);
+  post({ cmd: 'draft', key: shownKey, text });
+}
+// quick: send this emoji instead. Nothing may be waiting in the box.
+function submit(quick) {
+  if (editHere) { if (!quick) saveEdit(); return; }
+  const text = quick || $('input').value.trim(), thread = snap && threadOf(snap.active);
+  const chosen = snap ? filesOf(snap.active).map(item => item.id) : [];
+  if (quick && ($('input').value.trim() || chosen.length)) return;
+  if (press && press.big) return;
+  if ((!text && !chosen.length) || sending || !thread || !canSend() || shownKey !== snap.active) return;
+  closeEmoji();
+  saveDraft();
+  sending = { id: ++sequence, key: snap.active };
+  post({ cmd: 'send', id: sending.id, key: thread.key, name: thread.name, text, files: chosen, reply: Array.isArray(snap.reply), quick: !!quick });
+  const mine = sending;
+  setTimeout(() => { if (sending === mine) finishSend({ id: mine.id, code: 'unconfirmed' }); }, chosen.length ? 90000 : 25000);
+  renderComposer();
+}
+// ---- hold the quick emoji: Facebook's own button is held at the same time and decides the size ----
+const HOLD_AFTER = 350;
+function nearLike(event) {
+  const r = $('like').getBoundingClientRect(), edge = 28;
+  return event.clientX >= r.left - edge && event.clientX <= r.right + edge && event.clientY >= r.top - edge && event.clientY <= r.bottom + edge;
+}
+function startHold() {
+  if (!press || press.big || !canSend() || sending || shownKey !== press.key || snap.active !== press.key || $('input').value.trim() || filesOf(press.key).length) return;
+  press.big = skipClick = true;
+  closeEmoji();
+  post({ cmd: 'holdStart', id: press.id, key: press.key, name: press.name, reply: press.reply });
+  $('grown').textContent = press.emoji;
+  $('grown').style.fontSize = '24px';
+  $('grown').hidden = false;
+  renderComposer();
+}
+function growEmoji() {
+  if (!press || !press.since || press.ended) return;
+  // Follow Facebook's emoji. If its size cannot be read, show an estimate.
+  const time = Math.min(1, (performance.now() - press.since) / 2000), estimate = 1 + 3.2 * (1 - Math.pow(1 - time, 2));
+  const scale = Math.max(1, Math.min(6, press.follow ? press.percent / 100 : estimate));
+  $('grown').style.fontSize = 24 * scale + 'px';
+  $('grown').classList.toggle('full', time >= 1 && scale > 1.5);
+  requestAnimationFrame(growEmoji);
+}
+function endHold(send) {
+  if (!press) return;
+  clearTimeout(press.timer);
+  if (!press.big) press = null;      // A short press continues as a click.
+  else if (!press.ended) {
+    press.ended = true;
+    post({ cmd: 'holdEnd', id: press.id, send });
+    $('grown').hidden = true;
+    $('grown').classList.remove('full');
+    const mine = press;
+    setTimeout(() => { if (press === mine) { press = null; problem('holdUnseen'); renderComposer(); } }, 12000);
+  }
+  renderComposer();
+}
+function attachFiles(list) {
+  const key = snap && !pending ? snap.active : '';
+  if (!key || shownKey !== key || sending || editHere || !list.length) return;
+  // A copied screenshot has no file on disk, so its picture data is passed instead.
+  const copied = list.filter(item => item.name === 'image.png' && item.type === 'image/png' && item.fromClipboard), real = list.filter(item => !copied.includes(item));
+  if (real.length) host.postMessageWithAdditionalObjects({ cmd: 'dropFiles', key }, real);
+  for (const item of copied) {
+    if (item.size > 10 * 1048576) { problem('pasteSize'); continue; }
+    const reader = new FileReader();
+    reader.onload = () => post({ cmd: 'pasteImage', key, data: reader.result });
+    reader.readAsDataURL(item);
+  }
+}
+// ---- editing a sent message: shown and written here, saved through Facebook's own editor ----
+function syncEdit() {
+  const edit = !snap.cached && !pending && typeof snap.edit === 'string' && snap.active === shownKey ? snap.edit : null;
+  if (edit !== null && !editHere) {
+    saveDraft();
+    editHere = { key: shownKey, text: edit, typed: edit, leaving: false };
+    $('input').value = edit;
+    resizeInput();
+    $('input').focus();
+    $('input').setSelectionRange(edit.length, edit.length);
+  } else if (edit === null && editHere && !(editHere.leaving && sending)) leaveEdit();
+}
+function leaveEdit() {
+  const was = editHere;
+  editHere = null;
+  if (shownKey === was.key) {
+    $('input').value = drafts.get(was.key) || '';
+    resizeInput();
+  }
+  if (!was.leaving && was.typed !== was.text) toast(t('editLost'), 'copy', () => post({ cmd: 'copy', text: was.typed }));
+  renderComposer();
+}
+function saveEdit() {
+  const text = $('input').value.trim(), thread = threadOf(editHere.key);
+  if (!text || sending || !thread || !canSend() || shownKey !== editHere.key) return;
+  if (text === editHere.text.trim()) { cancelEdit(); return; }
+  sending = { id: ++sequence, key: thread.key, edit: true };
+  post({ cmd: 'saveEdit', id: sending.id, key: thread.key, name: thread.name, text });
+  const mine = sending;
+  setTimeout(() => { if (sending === mine) finishSend({ id: mine.id, code: 'unsure' }); }, 25000);
+  renderComposer();
+}
+function cancelEdit() {
+  if (!editHere || sending) return;
+  const thread = threadOf(editHere.key);
+  editHere.leaving = true;
+  post({ cmd: 'cancelEdit', key: editHere.key, name: thread ? thread.name : '' });
+}
+
+// ---- message menu and questions: ours in front, Facebook's own behind ----
+const DANGER = /收回|移除|刪除|檢舉|unsend|remove|delete|report/i;
+const ACTION_ICONS = [['reply', /回覆|reply/i], ['edit', /編輯|edit/i], ['undo', /收回|unsend/i], ['trash', /移除|刪除|remove|delete/i],
+  ['pin', /釘選|\bpin|unpin/i], ['flag', /檢舉|report/i], ['forward', /轉寄|分享|forward|share/i]];
+const signatureOf = item => [item.kind, item.side, item.text || '', item.time || '', item.quote || '', item.src || '', item.url || '',
+  item.picture ? item.picture.ref || item.picture.src || '' : ''].join('\u0001');
+function openActions(item, row, button) {
+  const thread = snap && threadOf(snap.active);
+  if (state.official || sending || panel || flow || press) return;
+  if (!isLive() || !thread || shownKey !== thread.key) { toast(t('connecting')); return; }
+  closeMenu(); closeEmoji(); saveDraft();
+  $('toast').hidden = true;
+  flow = { id: ++sequence, item, row, at: button.getBoundingClientRect(), stage: 'loading', items: [], extras: [], chosen: '' };
+  $('scrim').classList.add('clear');
+  $('scrim').hidden = false;
+  post({ cmd: 'menuOpen', id: flow.id, key: thread.key, name: thread.name, item: item.id, want: signatureOf(item) });
+  watchFlow();
+  renderActions();
+  renderComposer();
+}
+// The window always answers. This is only for when it cannot.
+function watchFlow() {
+  const mine = flow, stage = flow.stage;
+  clearTimeout(flow.timer);
+  flow.timer = setTimeout(() => { if (flow === mine && flow.stage === stage && stage !== 'menu' && stage !== 'question') { endFlow(); actionProblem('unsure'); } }, 25000);
+}
+function endFlow() {
+  if (!flow) return;
+  clearTimeout(flow.timer);
+  flow = null;
+  $('actions').hidden = true;
+  if ($('ask').open) $('ask').close();
+  if (!panel) $('scrim').hidden = true;
+  if (snap) renderChat();
+  setTimeout(showAttention, 700);
+}
+function showAttention() {
+  if (snap && snap.attention && !dismissed && !panel && !sending && !flow && !press && !state.official) openPanel('dialog', document.body);
+}
+function closeActions() {
+  // Once something has been chosen, its result must arrive first.
+  if (!flow || (flow.stage !== 'loading' && flow.stage !== 'menu' && flow.stage !== 'error')) return;
+  post({ cmd: 'menuClose', id: flow.id });
+  endFlow();
+  $('input').focus();
+}
+function choose(name, message) {
+  if (!flow || flow.stage !== 'menu') return;
+  flow.stage = 'busy';
+  flow.chosen = name;
+  post(Object.assign({ id: flow.id }, message));
+  watchFlow();
+  renderActions();
+}
+function renderActions() {
+  const box = $('actions'), ready = flow.stage === 'menu', nodes = [], item = flow.item;
+  const add = (name, text, run, enabled) => {
+    const button = el('button', 'item' + (DANGER.test(text) ? ' danger' : '') + (flow.chosen === text ? ' chosen' : ''), text);
+    button.setAttribute('role', 'menuitem');
+    button.disabled = !enabled;
+    button.prepend(flow.stage === 'busy' && flow.chosen === text ? el('span', 'spinner') : icon(name));
+    button.onclick = run;
+    nodes.push(button);
+  };
+  if (flow.stage === 'loading' || flow.extras.includes('react')) {
+    const row = el('div', 'reactions');
+    for (const emoji of reactions) {
+      const button = el('button', '', emoji);
+      button.setAttribute('role', 'menuitem');
+      button.title = t('react').replace('{0}', emoji);
+      button.setAttribute('aria-label', button.title);
+      button.disabled = !ready;
+      button.onclick = () => choose(emoji, { cmd: 'react', emoji });
+      row.append(button);
+    }
+    nodes.push(row);
+  }
+  if (item.text) add('copy', t('copy'), () => { post({ cmd: 'copy', text: item.text }); closeActions(); toast(t('copied')); }, flow.stage !== 'busy');
+  if (flow.stage === 'loading') for (let i = 0; i < 4; i++) { const wait = el('div', 'wait'); wait.style.width = [52, 66, 44, 58][i] + '%'; nodes.push(wait); }
+  else if (flow.stage === 'error') {
+    nodes.push(el('p', '', pick(ACTION_ERRORS[flow.code] || ACTION_ERRORS.stopped)));
+    if (flow.code === 'menuMissing') add('window', t('otherMenu'), () => { const row = flow.row; closeActions(); openMessage(item, row); }, true);
+  } else {
+    // Buttons next to the message, unless its menu already has the same action.
+    if (flow.extras.includes('reply') && !flow.items.some(text => /回覆|reply/i.test(text))) add('reply', t('replied'), () => choose(t('replied'), { cmd: 'menuPick', tool: 'reply' }), ready);
+    for (const text of flow.items) add((ACTION_ICONS.find(entry => entry[1].test(text)) || ['more'])[0], text, () => choose(text, { cmd: 'menuPick', text }), ready);
+    if (flow.extras.includes('forward') && !flow.items.some(text => /轉寄|分享|forward|share/i.test(text))) add('forward', t('forward'), () => choose(t('forward'), { cmd: 'menuPick', tool: 'forward' }), ready);
+  }
+  box.setAttribute('aria-label', t('actions'));
+  box.setAttribute('aria-busy', String(!ready));
+  box.replaceChildren(...nodes);
+  box.hidden = false;
+  const width = box.offsetWidth, height = box.offsetHeight, at = flow.at;
+  const left = item.side === 'out' ? at.right - width : at.left, below = at.bottom + 6;
+  box.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px';
+  box.style.top = (below + height <= innerHeight - 8 ? below : Math.max(8, at.top - height - 6)) + 'px';
+  if (ready && !box.contains(document.activeElement)) { const first = box.querySelector('button:enabled'); if (first) first.focus(); }
+}
+// The same question Facebook asks. Nothing happens on the page until an answer is chosen here.
+function askQuestion(question) {
+  flow.stage = 'question';
+  clearTimeout(flow.timer);
+  $('actions').hidden = true;
+  const body = [], inputs = [];
+  const choices = Array.isArray(question.choices) ? question.choices : [], buttons = Array.isArray(question.buttons) ? question.buttons : [];
+  for (const text of Array.isArray(question.texts) ? question.texts : []) body.push(el('p', '', String(text)));
+  for (const choice of choices) {
+    const row = el('label', 'choice'), input = el('input'), words = el('div');
+    input.type = 'radio';
+    input.name = 'ask';
+    input.checked = choice.checked === true;
+    input.onchange = () => update();
+    words.append(el('b', '', String(choice.title)));
+    if (choice.text) words.append(el('span', '', String(choice.text)));
+    row.append(input, words);
+    inputs.push(input);
+    body.push(row);
+  }
+  const answers = buttons.map((button, index) => {
+    const answer = el('button', button.cancel ? 'ghost' : 'solid' + (DANGER.test(button.text + ' ' + question.title + ' ' + flow.chosen) ? ' danger' : ''), String(button.text));
+    answer.onclick = () => {
+      if (button.cancel) { cancelQuestion(); return; }
+      const choice = inputs.findIndex(input => input.checked);
+      if (flow.stage !== 'question' || (inputs.length && choice < 0)) return;
+      flow.stage = 'answering';
+      answer.prepend(el('span', 'spinner'));
+      update();
+      post({ cmd: 'dialogAnswer', id: flow.id, signature: question.signature, choice, button: index });
+      watchFlow();
+    };
+    return answer;
+  });
+  const update = () => {
+    const open = flow && flow.stage === 'question';
+    for (const input of inputs) input.disabled = !open;
+    answers.forEach((answer, index) => { answer.disabled = !open || (!buttons[index].cancel && inputs.length > 0 && !inputs.some(input => input.checked)); });
+  };
+  if (!buttons.some(button => button.cancel)) {
+    const cancel = el('button', 'ghost', t('close'));
+    cancel.onclick = cancelQuestion;
+    answers.unshift(cancel);
+    buttons.unshift({ cancel: true, extra: true });
+  }
+  flow.question = question;
+  flow.update = update;
+  $('ask-title').textContent = String(question.title);
+  $('ask-body').replaceChildren(...body);
+  $('ask-foot').replaceChildren(...answers);
+  if (!$('ask').open) $('ask').showModal();
+  update();
+  // Start on the safe answer.
+  const safe = answers[buttons.findIndex(button => button.cancel)];
+  if (safe) safe.focus();
+}
+function cancelQuestion() {
+  if (!flow || flow.stage !== 'question') return;
+  flow.stage = 'answering';
+  flow.update();
+  post({ cmd: 'dialogCancel', id: flow.id, signature: flow.question.signature });
+  watchFlow();
+}
+function menuArrived(message) {
+  if (!flow || flow.id !== message.id || flow.stage !== 'loading') return;
+  clearTimeout(flow.timer);
+  if (message.code === 'menu') {
+    flow.stage = 'menu';
+    flow.items = (Array.isArray(message.items) ? message.items : []).filter(text => typeof text === 'string').slice(0, 12);
+    flow.extras = Array.isArray(message.extras) ? message.extras : [];
+  } else {
+    flow.stage = 'error';
+    flow.code = message.code;
+  }
+  renderActions();
+}
+function resultArrived(message) {
+  if (!flow || flow.id !== message.id || (flow.stage !== 'busy' && flow.stage !== 'answering')) return;
+  if (message.code === 'dialog' && message.dialog && typeof message.dialog === 'object') { askQuestion(message.dialog); return; }
+  endFlow();
+  if (message.code === 'panel') { dismissed = false; openPanel('dialog', document.body); return; }
+  if (message.code === 'reactMissing') {
+    const list = (Array.isArray(message.reactions) ? message.reactions : []).filter(emoji => typeof emoji === 'string' && emoji.length <= 24 && /\p{Extended_Pictographic}/u.test(emoji));
+    if (list.length) reactions = list.slice(0, 6).map(emoji => emoji === '❤' ? '❤️' : emoji);
+    toast(t('newReactions'));
+  } else if (!['ok', 'reply', 'edit', 'cancelled'].includes(message.code)) actionProblem(message.code);
+  $('input').focus();
+}
+function closeEmoji() {
+  $('emoji-panel').hidden = true;
+  $('emoji').setAttribute('aria-expanded', 'false');
+}
+function openEmoji() {
+  $('emoji-panel').replaceChildren(...EMOJI.flatMap((group, index) => {
+    const grid = el('div');
+    for (const symbol of group.split(' ')) {
+      const button = el('button', '', symbol);
+      button.type = 'button';
+      button.onclick = () => {
+        const input = $('input');
+        if (input.readOnly || input.value.length + symbol.length > input.maxLength) return;
+        input.setRangeText(symbol, input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input'));
+      };
+      grid.append(button);
+    }
+    return [el('h3', '', t('e' + index)), grid];
+  }));
+  $('emoji-panel').hidden = false;
+  $('emoji').setAttribute('aria-expanded', 'true');
+}
+function finishSend(result) {
+  if (!sending || sending.id !== result.id) return;
+  const done = sending;
+  sending = null;
+  if (done.edit) {
+    if (result.code !== 'ok') actionProblem(result.code);
+    else if (editHere) { editHere.leaving = true; leaveEdit(); }
+  } else if (result.code === 'ok') {
+    drafts.delete(done.key);
+    post({ cmd: 'draft', key: done.key, text: '' });
+    if (shownKey === done.key) { $('input').value = ''; resizeInput(); wantBottom = true; }
+  } else problem(result.code);
+  renderComposer();
+  if (!state.official) $('input').focus();
+}
+
+$('tab-chat').onclick = () => setOfficial(false);
+$('tab-official').onclick = () => setOfficial(true);
+$('chat-tools').onclick = () => openPanel('header', $('chat-head'));
+$('all-chats').onclick = () => openPanel('list', document.querySelector('.list'));
+$('waiting-go').onclick = () => openPanel('tools', $('write'));
+for (const tool of ['voice', 'sticker', 'gif']) $(tool).onclick = () => openTool(tool);
+$('like').onclick = event => {
+  // The click after a hold or after moving away sends nothing. Clicks from the keyboard have no detail.
+  if (skipClick && event.detail) { skipClick = false; return; }
+  submit(quickEmoji());
+};
+$('like').oncontextmenu = event => event.preventDefault();
+$('like').onpointerdown = event => {
+  const thread = snap && threadOf(snap.active);
+  if (event.button !== 0 || !event.isPrimary || press) return;
+  skipClick = false;
+  if (!thread || !canSend() || sending || !snap.grow || shownKey !== thread.key) return;
+  $('like').setPointerCapture(event.pointerId);
+  press = { id: ++sequence, key: thread.key, name: thread.name, reply: Array.isArray(snap.reply), emoji: quickEmoji(), big: false, ended: false, since: 0, follow: false, percent: 100 };
+  press.timer = setTimeout(startHold, HOLD_AFTER);
+};
+$('like').onpointermove = event => { if (press && !nearLike(event)) { skipClick = true; endHold(false); } };
+$('like').onpointerup = event => { if (press && !nearLike(event)) { skipClick = true; endHold(false); } else endHold(true); };
+$('like').onpointercancel = $('like').onlostpointercapture = () => endHold(false);
+document.addEventListener('visibilitychange', () => { if (document.hidden) endHold(false); });
+$('reply-cancel').onclick = () => {
+  if (editHere) cancelEdit(); else if (!sending) post({ cmd: 'cancelReply' });
+  $('input').focus();
+};
+$('attention-go').onclick = () => { dismissed = false; openPanel('dialog', document.body); };
+$('attach').onclick = () => { if (shownKey) post({ cmd: 'attach', key: shownKey }); };
+$('emoji').onclick = event => { event.stopPropagation(); $('emoji-panel').hidden ? openEmoji() : closeEmoji(); };
+$('scrim').onclick = () => { if (flow) closeActions(); else closePanel(); };
+$('frame-close').onclick = () => closePanel();
+$('ask').oncancel = event => { event.preventDefault(); cancelQuestion(); };
+$('actions').onkeydown = event => {
+  const items = [...$('actions').querySelectorAll('button:enabled')], index = items.indexOf(document.activeElement);
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+  if (step && items.length) { event.preventDefault(); items[(index + step + items.length) % items.length].focus(); }
+  else if (event.key === 'Tab') event.preventDefault();
+};
+$('viewer-close').onclick = () => $('viewer').close();
+$('viewer-save').onclick = () => { const img = $('viewer-body').querySelector('img'); if (img) post({ cmd: 'saveImage', source: img.src }); };
+$('viewer-body').onclick = event => { if (event.target === $('viewer-body')) $('viewer').close(); };
+$('viewer').onclose = () => { viewing = null; $('viewer-body').replaceChildren(); };
+$('viewer').onkeydown = event => { if (event.key === 'ArrowLeft') viewNext(-1); else if (event.key === 'ArrowRight') viewNext(1); };
+$('input').onpaste = event => {
+  const list = [...event.clipboardData.files];
+  if (!list.length) return;
+  event.preventDefault();
+  for (const item of list) item.fromClipboard = true;
+  attachFiles(list);
+};
+// Files can be dropped anywhere on an open chat. Elsewhere a drop does nothing.
+const hasFiles = event => !!event.dataTransfer && [...event.dataTransfer.types].includes('Files');
+const overChat = event => hasFiles(event) && !!shownKey && !sending && !panel && event.target instanceof Element && !!event.target.closest('.chat');
+document.addEventListener('dragover', event => {
+  event.preventDefault();
+  const allowed = overChat(event);
+  event.dataTransfer.dropEffect = allowed ? 'copy' : 'none';
+  $('drop').hidden = !allowed;
+  clearTimeout(dragging);
+  dragging = setTimeout(() => { $('drop').hidden = true; }, 300);
+});
+document.addEventListener('drop', event => {
+  event.preventDefault();
+  $('drop').hidden = true;
+  if (overChat(event)) attachFiles([...event.dataTransfer.files]);
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (event.isComposing) return;
+  if (press) { skipClick = true; endHold(false); }
+  else if (flow) closeActions();
+  else if (panel) closePanel();
+  else if (!$('emoji-panel').hidden) { closeEmoji(); $('input').focus(); }
+  else if (editHere && !$('dialog').open && !$('viewer').open) cancelEdit();
+});
+for (const id of ['mute', 'theme', 'pin', 'language', 'hide']) $(id).onclick = () => { saveDraft(); post({ cmd: id }); };
+$('more').onclick = event => { event.stopPropagation(); $('menu').hidden ? openMenu() : closeMenu(); };
+$('back').onclick = () => { saveDraft(); document.body.classList.remove('reading'); };
+$('f-all').onclick = () => { unreadOnly = false; render(); };
+$('f-unread').onclick = () => { unreadOnly = true; render(); };
+$('search').oninput = renderThreads;
+$('jump').onclick = toBottom;
+$('composer').onsubmit = event => { event.preventDefault(); submit(); };
+$('input').oninput = () => {
+  if (editHere) editHere.typed = $('input').value; resizeInput(); renderComposer(); if (!draftTimer) draftTimer = setTimeout(saveDraft, 600); };
+$('input').onkeydown = event => {
+  // While an IME is choosing characters, Enter confirms the word and must not send.
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (!event.repeat) submit();
+};
+// Only scrolling up stops following new messages. Pictures that finish loading make the chat longer too,
+// and must not count as scrolling away from the bottom or asking for older messages.
+$('messages').onscroll = () => {
+  const box = $('messages'), up = box.scrollTop < scrolledTo - 1;
+  scrolledTo = box.scrollTop;
+  if (atBottom()) wantBottom = true;
+  else if (up) wantBottom = false;
+  if (wantBottom) $('jump').hidden = true;
+  if (up && box.scrollTop < 30 && box.scrollHeight > box.clientHeight + 60) loadOlder(false);
+};
+$('threads').onscroll = () => {
+  const box = $('threads');
+  if (box.scrollHeight - box.scrollTop - box.clientHeight > 120 || Date.now() - moreAt < 1500) return;
+  moreAt = Date.now();
+  post({ cmd: 'more' });
+};
+$('menu').onkeydown = event => {
+  const items = [...$('menu').querySelectorAll('button')], index = items.indexOf(document.activeElement);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  } else if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); closeMenu(); $('more').focus(); }
+};
+$('dialog').onclose = () => overlay(false);
+document.addEventListener('click', event => {
+  if (!$('menu').contains(event.target)) closeMenu();
+  if (!$('emoji-panel').contains(event.target) && !$('input').contains(event.target)) closeEmoji();
+});
+function reportRail() { post({ cmd: 'rail', width: Math.ceil($('rail').getBoundingClientRect().right * devicePixelRatio), scale: Math.round(devicePixelRatio * 100) }); }
+addEventListener('resize', () => { if (flow) closeActions(); if (panel) post(Object.assign({ cmd: 'anchor' }, deviceBox(panel.box()))); reportRail(); resizeInput(); if (wantBottom) toBottom(); });
+setInterval(() => { if (!snap || snap.page === 'loading') renderChat(); }, 5000);
+
+host.addEventListener('message', event => {
+  const message = event.data;
+  if (message.type === 'state') {
+    const wasBusy = state.kind === 'busy';
+    Object.assign(state, message.state);
+    if (state.kind === 'busy' && !wasBusy) waitingSince = Date.now();
+    if (!state.official && $('menu').hidden) reportRail();
+    render();
+  } else if (message.type === 'drafts') {
+    for (const key of Object.keys(message.drafts)) drafts.set(key, message.drafts[key]);
+  } else if (message.type === 'reset') {
+    saveDraft();
+    closePanel();
+    endFlow();
+    snap = null; latest = null; pending = null; dismissed = false; waitingSince = Date.now();
+    forget();
+    media.clear();
+    render();
+  } else if (message.type === 'saved') loadSaved(message.data);
+  else if (message.type === 'forget') {
+    forget();
+    if (snap && snap.cached) snap = latest;
+    if (!snap || snap.page === 'login') { media.clear(); if ($('viewer').open) $('viewer').close(); }
+    render();
+  } else if (message.type === 'sent') finishSend(message);
+  else if (message.type === 'openFailed') { if (pending && pending.key === message.key) { pending = null; problem('open'); render(); } }
+  else if (message.type === 'files') {
+    files = message.files;
+    if (message.problem) problem(message.problem);
+    renderComposer();
+  } else if (message.type === 'frame') showFrame(message);
+  else if (message.type === 'panelKind') {
+    if (panel && panel.kind === 'picker') { panel.kind = message.kind; $('scrim').classList.remove('clear'); $('frame').hidden = true; }
+  } else if (message.type === 'replyStarted') {
+    // Reply was chosen in the message menu. Write it in our own message box.
+    if (panel && panel.kind === 'message' && message.kind === 'message') closePanel(true);
+  } else if (message.type === 'replyStuck') openPanel('tools', $('write'));
+  else if (message.type === 'menu') menuArrived(message);
+  else if (message.type === 'menuResult') resultArrived(message);
+  else if (message.type === 'holding') {
+    if (press && press.id === message.id) { press.since = performance.now(); growEmoji(); }
+  } else if (message.type === 'holdSize') {
+    if (press && press.id === message.id) {
+      press.percent = message.percent;
+      if (message.percent >= 108) press.follow = true;
+    }
+  } else if (message.type === 'held') {
+    if (press && press.id === message.id) {
+      clearTimeout(press.timer);
+      press = null;
+      $('grown').hidden = true;
+      $('grown').classList.remove('full');
+      if (message.code === 'ok') wantBottom = true;
+      else if (message.code !== 'cancelled') problem(message.code);
+      renderComposer();
+    }
+  } else if (message.type === 'recording') toast(t('recordingOpen'), 'discard', () => post({ cmd: 'reload' }));
+  else if (message.type === 'notice') { if (TEXT[message.text]) toast(t(message.text)); }
+  else if (message.type === 'download') {
+    const text = t(message.state === 'done' ? 'downloadDone' : message.state === 'failed' ? 'downloadStopped' : 'downloadStarted').replace('{0}', () => message.name);
+    if (message.state === 'done') toast(text, 'openFolder', () => post({ cmd: 'showDownload', id: message.id })); else toast(text);
+  }
+  else if (message.type === 'diagnostics') showDiagnostics(message.text);
+  else if (message.type === 'page') {
+    const data = message.data;
+    if (data.type === 'snapshot') for (const name of ['threads', 'messages']) if (!Array.isArray(data[name])) data[name] = [];
+    if (data.type === 'media') {
+      if (/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(data.data)) media.set(String(data.ref), data.data);
+      if (media.size > 120) media.delete(media.keys().next().value);
+      if (viewing && data.ref === 'full:' + viewing.id) { const img = $('viewer-body').querySelector('img'); if (img && media.has(data.ref)) img.src = media.get(data.ref); }
+    } else if (data.type === 'snapshot') {
+      // Facebook may redirect an old chat address to its encrypted one, so accept any new chat.
+      if (pending && data.active && (data.active === pending.key || data.active !== pending.from)) pending = null;
+      // Leaving a chat for any reason keeps what was typed for it.
+      if (shownKey && (pending ? pending.key : data.active) !== shownKey) saveDraft();
+      if (data.page !== 'loading' || !snap) waitingSince = Date.now();
+      if (!accept(data)) return;
+      render();
+      if (panel && panel.kind === 'list' && data.active && data.active !== panel.from) { closePanel(); document.body.classList.add('reading'); }
+      // Show a PIN request or notice here as soon as Facebook asks, unless it was already put aside.
+      if (!data.attention) dismissed = false;
+      else showAttention();
+    }
+  }
+});
+render();
+reportRail();
+post({ cmd: 'ready' });
+requestAnimationFrame(() => requestAnimationFrame(() => post({ cmd: 'painted' })));
+</script>
+</body>
+</html>
