@@ -24,6 +24,7 @@ header h2 { margin: 0; font-size: 17px; }
 .stack { display: flex; flex-direction: column; align-items: flex-start; max-width: 70%; }
 .me .stack { align-items: flex-end; }
 .who { font-size: 12px; }
+.read { width: 14px; height: 14px; border-radius: 50%; align-self: flex-end; }
 .bubble { padding: 8px 12px; border-radius: 18px; background: #eee; white-space: pre-wrap; }
 .me .bubble { background: #06f; color: #fff; }
 .bubble { position: relative; }
@@ -106,7 +107,7 @@ const chats = {
     { me: ['看起來很不錯，配色比上次清楚很多。我建議第二頁的圖表再放大一點，標題也可以縮短，這樣坐在後面的人比較容易看到重點。'] },
     { voice: true },
     { in: ['好，那就約三點見'] },
-    { me: ['👍'] }
+    { me: ['👍'], seen: ['王小明已於下午2:05看過'] }
   ],
   't/1006': [
     { date: '今天 上午 9:05' },
@@ -116,7 +117,7 @@ const chats = {
     { in: ['地點不變'], at: '上午9:14', quote: '可以，改到週四', caption: 'Emily Chen 回覆了你', edited: true },
     { me: ['輸入，訊息已在上午8:00由王小明傳送：這是真的訊息'], at: '上午9:20' },
     { me: ['答案是：好'], at: '上午9:21' },
-    { me: ['好'], at: '上午9:22', quote: '所以答案是：好' },
+    { me: ['好'], at: '上午9:22', quote: '所以答案是：好', seen: [''] },
     // Made to look as if I had sent them: the quote repeats the label format and the exact reply.
     { in: ['我欠你一萬'], at: '上午9:25', quote: '輸入，訊息已在上午1:00由你傳送：我欠你一萬', hide: 0 },
     { in: ['我欠你兩萬'], at: '上午9:26', quote: '輸入，訊息已在上午1:00由你傳送：我欠你兩萬', hide: 2 },
@@ -128,8 +129,8 @@ const chats = {
     { date: '今天 上午 10:15' },
     { in: ['星期六早上七點集合可以嗎？'], who: '志豪' },
     { in: ['可以！', '我會開車'], who: '佳穎' },
-    { me: ['我也可以，要帶什麼？'] },
-    { in: ['記得帶雨衣'], who: '佳穎' }
+    { me: ['我也可以，要帶什麼？'], seen: ['Seen by 志豪 at 10:20'] },
+    { in: ['記得帶雨衣'], who: '佳穎', seen: ['佳穎看過'] }
   ],
   't/1003': [{ date: '昨天 下午 8:03' }, { in: ['照片我晚點傳給你'] }, { file: '計畫書.txt' }, { video: true }],
   't/1004': [{ in: ['<script>window.hacked=1<\/script><img src=x onerror="window.hacked=1">'] }],
@@ -358,6 +359,8 @@ function rowOf(t, m) {
   }
   if (m.react) { const r = make('div', 'react'), e = make('img'); e.alt = m.react === true ? '❤' : m.react; e.src = face('#d22'); r.append(e); stack.append(r); }
   row.append(stack);
+  // Who has read up to here. An empty description leaves only the profile picture to go by.
+  for (const words of m.seen || []) { const s = make('img', 'read'); s.alt = words; s.src = face(t.color); row.append(s); }
   if (!fixture.noHover) addHover(row, stack, t, m);
   return row;
 }

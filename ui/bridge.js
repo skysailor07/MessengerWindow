@@ -816,6 +816,72 @@
       return entry;
     });
   }
+  // ---------- read receipts ----------
+  // Facebook puts a tiny profile picture beside the last message each person has read.
+  var SEEN_WORDS = /\bseen\b|已讀|已读|[看讀读][過过]|已查看/i;
+  var SEEN = [
+    /^seen by\s+(.+?)(?:\s+(?:at|on)\s+(.+))?$/i,
+    /^已[讀读]\s*[：:]\s*(.+)$/,
+    /^(?:已?由\s*)?(.+?)\s*(?:已?(?:在|於|于)\s*(.+?)\s*)?(?:已[讀读]|已?(?:[看讀读][過过]|查看))了?(?:(?:這則|这则)?(?:訊息|消息))?[。.]?$/
+  ];
+  function parseSeen(text) {
+    var match = null;
+    text = norm(text);
+    if (!SEEN_WORDS.test(text)) return null;
+    SEEN.some(function (pattern) { match = pattern.exec(text); return !!match; });
+    return { name: match ? norm(match[1]).slice(0, 80) : '', time: match && match[2] ? norm(match[2]).slice(0, 40) : '' };
+  }
+  // The same profile picture has another address in each size, but keeps its file name.
+  function fileOf(src) {
+    if (!/^https:/.test(src)) return src;
+    try { return new URL(src).pathname.split('/').pop(); } catch (e) { return ''; }
+  }
+  // Says who has read what. A picture counts when its description says so, or when it is this person's
+  // own profile picture, far too small to belong to a message and on the side of my messages.
+  function readReceipts(log, thread) {
+    var frame = log.getBoundingClientRect(), faces = [];
+    if (thread) {
+      var link = threadLinks().filter(function (item) { return item.key === thread.key; })[0];
+      faces = link ? all('img,image', link.link).filter(function (el) { return !isEmoji(el) && el.getBoundingClientRect().width >= 20; }) : [];
+    }
+    var face = faces.length === 1 ? fileOf(sourceOf(faces[0])) : '', found = [];
+    all('img,image', log).forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.width < 8 || r.width > 24 || Math.abs(r.width - r.height) > 2 || isEmoji(el) || !visible(el)) return;
+      var seen = null;
+      for (var node = el, depth = 0; node && node !== log && depth < 4 && !seen; node = node.parentElement, depth++) {
+        if (node.getBoundingClientRect().height > 40) break;
+        seen = ['alt', 'title', 'aria-label'].map(function (name) { return parseSeen(node.getAttribute(name)); }).filter(Boolean)[0];
+      }
+      var how = seen ? 'words' : '';
+      if (!seen && thread && r.left > frame.left + frame.width / 2) {
+        var words = norm(el.getAttribute('alt') || el.getAttribute('aria-label'));
+        if ((words && words === thread.name) || (face && face === fileOf(sourceOf(el)))) { seen = { name: thread.name, time: '' }; how = 'picture'; }
+      }
+      if (seen) found.push({ el: el, name: seen.name, time: seen.time, how: how });
+    });
+    return found;
+  }
+  // Having read a later message means having read mine before it, so the mark goes on my last message up to there.
+  function markSeen(v, out, ends, thread) {
+    var rows = messageRows(v.log);
+    readReceipts(v.log, thread).forEach(function (receipt) {
+      var top = receipt.el.getBoundingClientRect().top, at = -1;
+      rows.forEach(function (row, index) { if (row.contains(receipt.el)) at = index; });
+      if (at < 0) rows.forEach(function (row, index) { if (row.getBoundingClientRect().top <= top) at = index; });
+      for (var i = (at < 0 ? 0 : ends[at]) - 1; i >= 0; i--) {
+        var entry = out[i];
+        if (entry.kind === 'receipt' && SEEN_WORDS.test(entry.text)) return;      // Already said in words.
+        if (entry.side !== 'out' || /^(receipt|note|date)$/.test(entry.kind)) continue;
+        var names = entry.seen ? entry.seen.split('\n') : [];
+        if (names.indexOf(receipt.name) >= 0) return;
+        // One line for each person, so it stays plain text wherever messages are kept.
+        entry.seen = names.concat(receipt.name).join('\n') || '\n';
+        entry.seenAt = (entry.seenAt !== undefined ? entry.seenAt + '\n' : '') + receipt.time;
+        return;
+      }
+    });
+  }
   function messageRows(log) {
     var rows = all('[role="row"]', log);
     if (!rows.length) rows = all('[role="article"],[role="listitem"]', log);
@@ -825,13 +891,15 @@
     });
     return rows.slice(-MAX_ROWS);
   }
-  function readMessages(v) {
+  function readMessages(v, thread) {
     if (!v.log) return [];
-    var frame = v.log.getBoundingClientRect(), out = [];
+    var frame = v.log.getBoundingClientRect(), out = [], ends = [];
     rowsById.clear(); partsById.clear();
     messageRows(v.log).forEach(function (row) {
       if (visible(row)) out.push.apply(out, readRow(row, frame));
+      ends.push(out.length);
     });
+    markSeen(v, out, ends, thread);
     return out;
   }
 
@@ -868,7 +936,7 @@
     // The address can change before the pane does. Hold messages back until the title agrees,
     // so one chat's messages never appear under another chat's name.
     var wait = !!key && Date.now() - current.since < LOADING_LIMIT && !(matches && settled(v));
-    var messages = act && act.key === key && act.messages ? act.messages : key && !wait ? readMessages(v) : [];
+    var messages = act && act.key === key && act.messages ? act.messages : key && !wait ? readMessages(v, matches ? thread : null) : [];
     report({
       type: 'snapshot', page: page, active: key, name: thread ? thread.name : '',
       verified: !!key && !wait && matches && !!v.composer && settled(v), loading: wait,
@@ -1696,6 +1764,12 @@
         '; quick emoji ' + (v.composer ? (quickEmoji(v).emoji ? 'emoji' : 'no emoji') + (quickEmoji(v).grow ? ', button found' : ', no button') : 'none') + ', last hold ' + lastHold + '; last: ' + lastTool + '; microphone ' + micOn());
       out.push('message menu: last ' + lastAction + '; presence ' + (function (found) { return found ? (found.now ? 'now' : found.unit ? 'ago' : 'other') : 'none'; })(presenceOf(v, listedName(activeKey()))) +
         '; header texts ' + headerNames(v).map(function (text) { return text.length; }).join('/'));
+      var active = threadLinks().filter(function (item) { return item.key === activeKey(); }).map(readThread)[0], receipts = v.log ? readReceipts(v.log, active) : [];
+      out.push('read receipts: by words ' + receipts.filter(function (item) { return item.how === 'words'; }).length + ', by picture ' + receipts.filter(function (item) { return item.how === 'picture'; }).length +
+        ', other tiny pictures ' + (v.log ? all('img,image', v.log) : []).filter(function (el) {
+          var width = el.getBoundingClientRect().width;
+          return width >= 8 && width <= 24 && !isEmoji(el) && !receipts.some(function (item) { return item.el === el; });
+        }).length);
       out.push('labels: rows with a label ' + rows.filter(function (row) { return readLabels(row).length; }).length + ' of ' + rows.length +
         ', hidden ' + rows.filter(function (row) { return readLabels(row).some(function (label) { return label.hidden; }); }).length);
       var parts = [];
@@ -1727,7 +1801,7 @@
   });
 
   new MutationObserver(schedule).observe(document, {
-    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-current', 'aria-label', 'src', 'href']
+    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-current', 'aria-label', 'alt', 'title', 'src', 'href']
   });
   document.addEventListener('load', schedule, true);
   addEventListener('resize', schedule);

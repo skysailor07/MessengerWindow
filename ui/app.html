@@ -159,6 +159,9 @@ button.bubble:hover { filter: brightness(.97); }
 .reaction { position: absolute; right: 4px; bottom: -15px; z-index: 2; padding: 0 5px; border-radius: 11px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .12); font: 13px/21px "Segoe UI Emoji", "Segoe UI", sans-serif; white-space: nowrap; }
 .note { margin: 20px auto 8px; max-width: 80%; color: var(--muted); font-size: 12px; font-weight: 550; text-align: center; }
 .receipt { margin: 4px 2px 0; color: var(--muted); font-size: 12px; text-align: right; }
+.seen { max-width: 72%; margin: 3px 2px 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.reacted .seen { margin-top: 17px; }
+.msg.reacted:has(.seen) { margin-bottom: 0; }
 .jump { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--panel); color: var(--accent-strong); box-shadow: var(--float); }
 .write { container-type: inline-size; margin: 4px 12px 12px; }
 .composer { display: flex; align-items: flex-end; gap: 1px; }
@@ -329,6 +332,7 @@ dialog[open]::backdrop, .scrim:not([hidden]) { animation: fade .18s ease-out; }
 <body>
 <svg hidden>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.500 7v8a2.500 2.500 0 0 1-2.500 2.500h-7.500L7 21v-3.500H5A2.500 2.500 0 0 1 2.500 15V7A2.500 2.500 0 0 1 5 4.500z"/><path d="M8 9.500h8M8 13h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M2.500 12.500l4.500 4.500L16 8M12 16l1 1 8.500-9"/></symbol>
   <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M3 9h18M6.500 6.800h.01M9.200 6.800h.01"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.500a8 8 0 0 1 0 11"/></symbol>
@@ -473,7 +477,7 @@ const TEXT = {
   otherMenu: ['改用 Facebook 的選單', 'Use Facebook\'s menu'], editTitle: ['正在編輯訊息', 'Editing message'], cancelEdit: ['取消編輯', 'Cancel editing'],
   editLost: ['Facebook 已結束編輯，你的修改沒有儲存。', 'Facebook ended editing. Your changes were not saved.'],
   newReactions: ['這個對話的回應表情不同，已更新，請再選一次。', 'This chat uses other reactions. They are updated now. Choose again.'],
-  replied: ['回覆', 'Reply'], replyTitle: ['正在回覆', 'Replying'], cancelReply: ['取消回覆', 'Cancel reply'], edited: ['已編輯', 'Edited'],
+  replied: ['回覆', 'Reply'], replyTitle: ['正在回覆', 'Replying'], cancelReply: ['取消回覆', 'Cancel reply'], edited: ['已編輯', 'Edited'], seen: ['已讀', 'Seen'],
   recordingNow: ['正在錄音', 'Recording'],
   recordingOpen: ['請先送出或刪除錄音。', 'Send or delete the recording first.'], discard: ['放棄錄音', 'Discard recording'],
   emoji: ['表情符號', 'Emoji'],
@@ -562,6 +566,7 @@ const HELP = [
   ['sticker', '貼圖、GIF 與錄音', '直接從輸入列開啟。貼圖和 GIF 選擇後會立即送出。', 'Stickers, GIFs and recording', 'Open them from the message box. Stickers and GIFs are sent as soon as you choose one.'],
   ['smile', '快捷表情', '輸入框空白時，按右側的表情會立即送出。長按可以放大，放開後送出；移開或按 Esc 則取消。', 'Quick emoji', 'When the message box is empty, the emoji on the right is sent at once. Hold it to make it bigger, then let go to send. Move away or press Esc to cancel.'],
   ['more', '訊息操作', '將滑鼠移到訊息旁並按「⋯」，可以回應、複製、回覆、編輯或收回。', 'Message actions', 'Point at a message and choose ⋯ to react, copy, reply, edit or unsend.'],
+  ['check', '已讀', '對方讀過後，你的訊息下方會顯示「已讀」。群組會列出讀過的人。沒有顯示不代表對方沒讀。', 'Seen', 'Your message shows Seen once the other person has read it. Groups list who has. If it is missing, they may still have read it.'],
   ['phone', '通話與設定', '開啟通話按鈕和對話資訊，通話會使用獨立視窗。', 'Calls & settings', 'Open call buttons and chat details. Calls use their own window.'],
   ['plus', '搜尋與新訊息', '搜尋全部對話、建立新訊息或查看其他資料夾。', 'Search & new', 'Search all chats, start a message or open other folders.'],
   ['mute', '靜音', '開關聊天頁的聲音，每次啟動預設靜音。通話視窗不受影響。', 'Mute', 'Turn chat sound on or off. Starts muted. Call windows are not affected.'],
@@ -1056,6 +1061,14 @@ function messageContent(item, open) {
   return button;
 }
 const plain = item => item.kind === 'date' || item.kind === 'note' || item.kind === 'receipt' || item.side === 'center';
+// "Seen" is enough when only one person can have read it. In a group it says who.
+function seenLine(item) {
+  const person = (threadOf(shownKey) || {}).name || '', names = item.seen.split('\n'), times = (item.seenAt || '').split('\n'), known = names.filter(Boolean);
+  const alone = !known.length || (names.length === 1 && (person === known[0] || person.startsWith(known[0] + ' ')));
+  const line = el('div', 'seen', alone ? [t('seen'), times[0]].filter(Boolean).join(' ') : t('seen') + (state.english ? ' by ' + known.join(', ') : '：' + known.join('、')));
+  if (!alone) line.title = names.map((name, index) => [name, times[index]].filter(Boolean).join(' · ')).filter(Boolean).join('\n');
+  return line;
+}
 function buildMessage(item, first, last, group) {
   if (plain(item)) return el('div', item.kind === 'receipt' ? 'receipt' : 'note', item.text);
   const row = el('div', 'msg ' + (item.side === 'out' ? 'out' : 'in') + (first ? ' first' : '') + (last ? ' last' : '') + (item.quote ? ' answer' : '') + (item.reaction ? ' reacted' : '')), body = el('div', 'body');
@@ -1087,6 +1100,7 @@ function buildMessage(item, first, last, group) {
   if (item.reaction) stack.append(el('span', 'reaction', item.reaction));
   line.append(stack, acts);
   body.append(line);
+  if (item.seen) body.append(seenLine(item));
   row.append(body);
   return row;
 }

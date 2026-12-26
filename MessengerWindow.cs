@@ -1979,6 +1979,7 @@ internal sealed partial class ChatWindow : Form
         await WaitFor(ui, "snap.threads.filter(x => x.unread).map(x => x.key).join() === 'e2ee/t/2002,t/1003' && $('badge').textContent === '2'", "unread state");
         await WaitFor(ui, "snap.messages.map(m => m.kind + '/' + m.side).join() === 'date/center,text/in,text/in,text/out,text/in,image/in,text/out,other/in,text/in,text/out'", "message kinds and sides");
         await WaitFor(ui, "snap.messages.every(m => !m.quote)", "labels are not quotes");
+        await WaitFor(ui, "snap.messages.filter(m => m.seen).map(m => m.text + '/' + m.seen).join() === '👍/王小明' && [...document.querySelectorAll('.seen')].map(x => x.textContent).join() === '已讀 下午2:05'", "read receipt");
         await WaitFor(ui, "snap.messages[4].reaction === '❤' && document.querySelector('.bubble a').textContent === 'https://example.com/slides?page=2'", "reaction and link");
         await WaitFor(ui, "document.querySelector('.picture').naturalWidth > 100 && document.querySelector('.thread .avatar img').naturalWidth > 0", "blob picture and avatar");
         await CaptureUi("ui-light.png");
@@ -2306,6 +2307,7 @@ internal sealed partial class ChatWindow : Form
         if (json.Serialize(json.DeserializeObject(read)) != expected) throw new Exception("labelled messages:\n" + read + "\nexpected:\n" + expected);
         await WaitFor(ui, "snap.messages[2].caption === '你回覆了 Emily Chen' && snap.messages[4].caption === 'Emily Chen 回覆了你' && snap.messages[4].edited === true && snap.messages[4].sender === 'Emily Chen'", "reply details");
         await WaitFor(ui, "document.querySelectorAll('.msg').length === 11 && document.querySelectorAll('.msg.answer .quoted').length === 4 && !$('messages').textContent.includes('訊息已在上午9:') && document.querySelectorAll('.acts time').length === 10", "messages drawn like a chat");
+        await WaitFor(ui, "snap.messages.filter(m => m.seen).map(m => m.text).join() === '好' && [...document.querySelectorAll('.seen')].map(x => x.textContent).join() === '已讀'", "read receipt by picture");
         await Run(ui, "document.querySelectorAll('.msg.out .acts button')[0].focus()");
         await CaptureUi("ui-chat-light.png");
         await SetDark(true);
